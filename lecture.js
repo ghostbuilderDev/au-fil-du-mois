@@ -39,10 +39,13 @@ function wordFix(word){
  if(groceryWords.includes(k))return word.toUpperCase();
  let d=99,pick='',ties=false;
  for(const wrd of groceryWords){
-  const gap=textGap(k,wrd,1);
+  const gap=textGap(k,wrd,2);
   if(gap<d){d=gap;pick=wrd;ties=false}else if(gap===d)ties=true
  }
- return d===1&&!ties?pick:word
+ // Deux glyphes incertains sur un mot long exigent un début ou une fin
+ // communs d'au moins quatre lettres, sans autre choix aussi proche.
+ const stable=k.length>=8&&k.length===pick.length&&(k.slice(-4)===pick.slice(-4)||k.slice(0,4)===pick.slice(0,4));
+ return !ties&&(d===1||(d===2&&stable))?pick:word
 }
 function refineLabels(items){
  for(let item of items){

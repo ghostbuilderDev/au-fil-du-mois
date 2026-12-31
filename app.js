@@ -162,7 +162,7 @@ function start(data={},scan=false){
  if(!scan){ocrText='';imgSrc='';photo=null}
  editor()
 }
-function scanSummary(x){
+function scanSummary(x,actions=true){
  const n=x.items.filter(i=>i.amount>0).length,rebates=x.items.length-n;
  const matches=x.amount>0&&n&&sum(x.items)===x.amount&&(!x.stated||n===x.stated);
  const parts=[n+' article'+(n>1?'s':'')+(x.stated?' sur '+x.stated:'')+(rebates?' et '+rebates+' remise'+(rebates>1?'s':''):'')];
@@ -170,7 +170,7 @@ function scanSummary(x){
  else if(x.amount&&n)parts.push('À vérifier');
  const msg=x.ocrMsg||'';
  return '<div class="note scanCheck '+(matches?'good':'warn')+'"><b>'+esc(parts.join(' · '))+'</b><small>'+esc(msg)+'</small></div>'+
- (currentCapture?'<div class="scanActions">'+btn('reframe','Ajuster le cadre','edit')+btn('deepOCR','Lecture approfondie','scan')+'</div>':'')
+ (actions&&currentCapture?'<div class="scanActions">'+btn('reframe','Ajuster le cadre','edit')+btn('deepOCR','Lecture approfondie','scan')+'</div>':'')
 }
 function editor(){
  const x=draft,exists=db.tx.some(t=>t.id===x.id),has=x.items.length>0;
@@ -212,7 +212,7 @@ function readLines(){return Array.from(document.querySelectorAll('.ticketline'),
 function reconcile(){
  if(!$('#match'))return;
  const lines=readLines(),total=cents($('#amount').value),amount=sum(lines),diff=total-amount;
- if($('.scanCheck'))$('.scanCheck').outerHTML=scanSummary({...draft,amount:total,items:lines}).split('<div class="scanActions">')[0];
+ if($('.scanCheck'))$('.scanCheck').outerHTML=scanSummary({...draft,amount:total,items:lines},false);
  let info=!Number.isFinite(amount)?'Complète les prix de chaque ligne.':!Number.isFinite(total)?'Renseigne le montant payé sur le ticket.':diff?'Écart de '+cash(diff)+' à corriger.':'Le détail correspond au total.';
  $('#match').className='note '+(diff===0?'good':'warn');
  $('#match').innerHTML=(Number.isFinite(amount)?'<b>Lignes · '+cash(amount)+'</b><br>':'')+info+(Number.isFinite(diff)&&diff>0?'<br>'+btn('remainder','Ajouter le reste « À classer »'):'');
@@ -240,7 +240,7 @@ function analyse(text,img=''){
  let s=parseTicket(text,db);
  if(!text.trim())throw Error('Aucun texte lisible.');
  ocrText=text;imgSrc=img;
- const msg=[metaScan,...s.warn,s.date?'':'Date non lue. Vérifie la date proposée.',s.quality===1?'Montant lu sur la ligne de paiement.':!s.total?'Montant payé non reconnu.':'',s.items.length?'':'Aucune ligne détaillée reconnue.',s.weak?'Vérifie les prix dont les décimales sont peu lisibles.':'Vérifie les prix avant de valider.'].filter(Boolean).join(' ');
+ const msg=[...s.warn,s.date?'':'Date non lue, confirme la date proposée.',!s.total?'Montant payé non reconnu.':s.quality===1?'Montant lu sur le paiement.':'',s.items.length?'':'Aucune ligne détaillée reconnue.',metaScan.trim(),s.weak?'Décimales à vérifier.':''].filter(Boolean).join(' ')||'Vérifie les prix et les libellés.';
  start({name:s.name,date:s.date||today(),amount:s.total,items:s.items,cat:guess(s.name,db),ocrMsg:msg,mode:s.mode,stated:s.stated},true)
 }
 function sample(){

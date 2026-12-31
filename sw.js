@@ -1,6 +1,6 @@
 'use strict';
 const prefix='au-fil-du-mois-'+new URL(self.registration.scope).pathname+'-';
-const cacheName=prefix+'7f7b00c44059';
+const cacheName=prefix+'43df98596e7d';
 const files=["DMSans_400Regular.ttf", "DMSans_700Bold.ttf", "LICENCE-Apache.txt", "OFL.txt", "PDFjs-LICENSE.txt", "app.js", "cadrage.js", "coffre.js", "francais-fin.bin", "francais.bin", "icon-192.png", "icon-512.png", "index.html", "lecteur.js", "lecture.js", "manifest.webmanifest", "marque.svg", "maskable.png", "moteur.js", "outils.js", "pdf.min.js", "pdf.worker.min.js", "pwa.js", "scanner.js", "style.css", "tesseract-core-lstm.js", "tesseract-core-lstm.wasm", "ticket.svg", "afdm-version.json"];
 const base=self.registration.scope;
 const known=new Set(files.map(path=>new URL(path,base).href));

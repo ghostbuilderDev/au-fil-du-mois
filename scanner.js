@@ -176,8 +176,8 @@ async function photoText(c,id,deep=false){
   if(!deep&&p.total>0&&found&&sum(p.items)===p.total&&(!p.stated||found===p.stated)&&(pass>0||(p.quality>1&&winner.conf>=73)))break
  }
  if(!winner)return '';
- if(winner.joined)metaScan+=' Montant vérifié par une autre lecture de cette photo.';
- if(winner.conf<72)metaScan+=' Certains caractères sont peu lisibles. Vérifie les libellés.';
+ if(winner.joined)metaScan+=' Montant recoupé sur deux lectures.';
+ if(winner.conf<72)metaScan+=' Libellés à vérifier.';
  return winner.raw
 }
 function previewData(c){

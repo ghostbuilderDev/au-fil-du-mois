@@ -162,11 +162,21 @@ function start(data={},scan=false){
  if(!scan){ocrText='';imgSrc='';photo=null}
  editor()
 }
+function scanSummary(x){
+ const n=x.items.filter(i=>i.amount>0).length,rebates=x.items.length-n;
+ const matches=x.amount>0&&n&&sum(x.items)===x.amount&&(!x.stated||n===x.stated);
+ const parts=[n+' article'+(n>1?'s':'')+(x.stated?' sur '+x.stated:'')+(rebates?' et '+rebates+' remise'+(rebates>1?'s':''):'')];
+ if(matches)parts.push('Détail conforme au total');
+ else if(x.amount&&n)parts.push('À vérifier');
+ const msg=x.ocrMsg||'';
+ return '<div class="note scanCheck '+(matches?'good':'warn')+'"><b>'+esc(parts.join(' · '))+'</b><small>'+esc(msg)+'</small></div>'+
+ (currentCapture?'<div class="scanActions">'+btn('reframe','Ajuster le cadre','edit')+btn('deepOCR','Lecture approfondie','scan')+'</div>':'')
+}
 function editor(){
  const x=draft,exists=db.tx.some(t=>t.id===x.id),has=x.items.length>0;
  show(exists?'Modifier l’opération':ocrText?(demo?'Vérifier le ticket fictif':'Vérifier le ticket'):x.bill?'Confirmer le paiement':'Nouvelle opération',
  `<div class="stack">${demo?'<small class="note">Mode exemple · Rien ne sera ajouté à ton carnet personnel.</small>':''}${!x.bill&&!has&&!ocrText?tabs('type',types,x.kind):'<div class="small">'+types[x.kind]+(x.bill?' · charge prévue':'')+'</div>'}
- ${ocrText?`<div class="note warn">Vérifie le magasin, la date et les montants.${x.ocrMsg?' '+esc(x.ocrMsg):''}</div><details><summary>Voir le ticket et le texte lu</summary>${imgSrc?'<img class="imgpreview" alt="Photo du ticket" src="'+imgSrc+'">':''}<textarea id="raw" aria-label="Texte du ticket">${esc(ocrText)}</textarea>${btn('reparse','Relire le texte corrigé')}${photo?btn('reframe','Revoir le cadrage','edit'):''}</details>`:''}
+ ${ocrText?`${scanSummary(x)}<details><summary>Voir le ticket et le texte lu</summary>${imgSrc?'<img class="imgpreview" alt="Photo du ticket" src="'+imgSrc+'">':''}<textarea id="raw" aria-label="Texte du ticket">${esc(ocrText)}</textarea>${btn('reparse','Relire le texte corrigé')}</details>`:''}
  ${input('amount',has?'Total payé (€)':'Montant (€)',x.amount?val(x.amount):'','inputmode="decimal" placeholder="0,00" class="amount" autocomplete="off"')}
  ${input('name',x.kind===1?'Origine du revenu':'Magasin ou libellé (facultatif)',x.name,'maxlength="160" placeholder="'+(x.kind===1?'Salaire, autre revenu…':'Ex. Boulangerie')+'"')}
  ${!has&&x.kind!==1?sel('cat','Catégorie',categories,x.cat):''}
@@ -202,6 +212,7 @@ function readLines(){return Array.from(document.querySelectorAll('.ticketline'),
 function reconcile(){
  if(!$('#match'))return;
  const lines=readLines(),total=cents($('#amount').value),amount=sum(lines),diff=total-amount;
+ if($('.scanCheck'))$('.scanCheck').outerHTML=scanSummary({...draft,amount:total,items:lines}).split('<div class="scanActions">')[0];
  let info=!Number.isFinite(amount)?'Complète les prix de chaque ligne.':!Number.isFinite(total)?'Renseigne le montant payé sur le ticket.':diff?'Écart de '+cash(diff)+' à corriger.':'Le détail correspond au total.';
  $('#match').className='note '+(diff===0?'good':'warn');
  $('#match').innerHTML=(Number.isFinite(amount)?'<b>Lignes · '+cash(amount)+'</b><br>':'')+info+(Number.isFinite(diff)&&diff>0?'<br>'+btn('remainder','Ajouter le reste « À classer »'):'');
@@ -210,7 +221,7 @@ function readDraft(){
  Object.assign(draft,{name:$('#name').value.trim(),date:$('#date').value,amount:cents($('#amount').value),mode:+$('#mode').value,cat:+($('#cat')?.value??12),note:$('#note').value.trim(),reason:+($('#reason')?.value??0),items:readLines()});
 }
 async function save(){
- readDraft();const x=structuredClone(draft);delete x.ocrMsg;
+ readDraft();const x=structuredClone(draft);delete x.ocrMsg;delete x.stated;
  if(!(x.amount>0))return alert('Indique un montant positif en euros, avec deux décimales au maximum.');
  if(!validDay(x.date)||x.date>today())return alert('Choisis une date valide jusqu’à aujourd’hui. Pour prévoir une facture, ouvre le budget du mois.');
  if(x.bill&&(x.kind!==0||month(x.date)!==month(db.bills.find(b=>b.id===x.bill).date)))return alert('Une charge liée doit rester dans son mois de prévision.');
@@ -229,8 +240,8 @@ function analyse(text,img=''){
  let s=parseTicket(text,db);
  if(!text.trim())throw Error('Aucun texte lisible.');
  ocrText=text;imgSrc=img;
- const msg=[metaScan,...s.warn,s.date?'':'Date non reconnue, aujourd’hui est proposé.',s.quality===1?'Seul le montant carte a été trouvé.':!s.total?'Total non reconnu.':'',s.items.length?'':'Aucune ligne détaillée reconnue.'].filter(Boolean).join(' ');
- start({name:s.name,date:s.date||today(),amount:s.total,items:s.items,cat:guess(s.name,db),ocrMsg:msg},true)
+ const msg=[metaScan,...s.warn,s.date?'':'Date non lue. Vérifie la date proposée.',s.quality===1?'Montant lu sur la ligne de paiement.':!s.total?'Montant payé non reconnu.':'',s.items.length?'':'Aucune ligne détaillée reconnue.',s.weak?'Vérifie les prix dont les décimales sont peu lisibles.':'Vérifie les prix avant de valider.'].filter(Boolean).join(' ');
+ start({name:s.name,date:s.date||today(),amount:s.total,items:s.items,cat:guess(s.name,db),ocrMsg:msg,mode:s.mode,stated:s.stated},true)
 }
 function sample(){
  let c=document.createElement('canvas');c.width=1000;c.height=940;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='bold 44px monospace';
@@ -238,7 +249,7 @@ function sample(){
  data.forEach(([label,price],i)=>{g.fillText(label,55,75+i*72);if(price)g.fillText(price,930-g.measureText(price).width,75+i*72)});
  return c
 }
-modal.addEventListener('close',()=>cancelRead());
+modal.addEventListener('close',()=>{if(!modal.open)cancelRead()});
 function plan(){
  const m=activeMonth,{bills,tx,limit,future,spent,left}=stats(db,m),p=stats(db,addM(m,-1));
  show('Budget · '+fmtM(m),`<div class="stack">
@@ -332,7 +343,8 @@ document.addEventListener('click',async e=>{
  case 'scan':scan();break;
  case 'rotate':rotatePhoto();break;
  case 'readPhoto':cropPhoto();break;
- case 'reframe':cropScreen();break;
+ case 'reframe':cropScreen(true);break;
+ case 'deepOCR':if(currentCapture&&confirm('Relire la photo en cinq passages ? Les corrections en cours seront remplacées.'))readAll([currentCapture],false,true);break;
  case 'testocr':readAll([sample()],true);break;
  case 'example':if(!demo){liveDB=db;db=exampleDB();demo=true}db.tx=db.tx.filter(t=>!(norm(t.name)==='marche des halles'&&t.amount===4980));go('home');readAll([sample()]);break;
  case 'restore':$('#'+k).click();break;

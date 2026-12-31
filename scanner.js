@@ -31,12 +31,12 @@ async function openCamera(){
 }
 function snapshot(){
  const v=$('#lens');if(!v.videoWidth)return;
- const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);endScan();photo=c;cropScreen()
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);endScan();currentCapture=null;photo=c;cropScreen()
 }
 function canvasOf(img,limit=2400){
  const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
  if(!w||!h)throw Error('Photo sans dimensions.');
- const scale=Math.min(1,limit/Math.min(w,h),4400/Math.max(w,h),Math.sqrt(7700000/(w*h)));
+ const scale=Math.min(1,limit/Math.min(w,h),7500/Math.max(w,h),Math.sqrt(8800000/(w*h)));
  const c=document.createElement('canvas');c.width=Math.round(w*scale);c.height=Math.round(h*scale);
  const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
  return c
@@ -50,43 +50,72 @@ async function loadPicture(f){
   catch{throw Error('Cette image est illisible. Choisis une photo JPEG, PNG ou une capture d’écran.')}finally{URL.revokeObjectURL(url)}
  }finally{b?.close()}
 }
-function cropScreen(){
- const dims=['Gauche','Droite','Haut','Bas'];
- show('Vérifier le cadrage',`<div class="stack"><div class="frame"><canvas id="visual"></canvas><div id="outline"></div></div>
- <div class="row"><small>Le ticket doit être droit et entier.</small>${btn('rotate','Pivoter','loop')}</div>
- <details><summary>Recadrer le ticket</summary>${dims.map((s,i)=>'<label>'+s+'<input id="edge'+i+'" type="range" min="0" max="46" value="0"></label>').join('')}</details>
- <div class="row wrap">${btn('scan','Reprendre la photo','camera')}${btn('new','Montant seul')}</div></div>`,btn('readPhoto','Lire le ticket','scan','btn full'));
- const c=$('#visual');c.width=photo.width;c.height=photo.height;c.getContext('2d').drawImage(photo,0,0);
- const box=$('#outline');function edge(){const [l,r,t,b]=edges();box.style.inset=t+'% '+r+'% '+b+'% '+l+'%'}
- for(let i=0;i<4;i++)$('#edge'+i).oninput=edge;edge()
+let cropPoints=null,cropSuggested=null,currentCapture=null;
+function cropScreen(keep=false){
+ if(!photo)return;
+ if(!keep||!cropPoints){
+  cropSuggested=findPaper(photo);
+  cropPoints=cropSuggested?structuredClone(cropSuggested):wholePaper()
+ }
+ show('Vérifier le cadrage','<div class="stack"><div id="cropInfo" class="small"></div>'+
+ '<div class="paperBox"><div class="paperStage"><canvas id="visual"></canvas><svg id="quad" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd"></path><polygon vector-effect="non-scaling-stroke"></polygon></svg>'+
+ ['haut gauche','haut droit','bas droit','bas gauche'].map((s,i)=>'<button type="button" class="handle" aria-label="Coin '+s+'" data-id="'+i+'"></button>').join('')+
+ '</div></div><div class="row wrap"><button type="button" id="autoFrame" class="text">Recadrage auto</button><button type="button" class="text" id="allFrame">Photo entière</button>'+btn('rotate','Pivoter','loop')+'</div>'+
+ '<small>Déplace les quatre points autour du papier. Garde le magasin, tous les articles et le montant payé dans le cadre.</small>'+
+ '<div class="row wrap">'+btn('scan','Reprendre la photo','camera')+btn('new','Montant seul')+'</div></div>',btn('readPhoto','Lire le ticket','scan','btn full'));
+ const c=$('#visual'),g=c.getContext('2d'),scale=Math.min(1,1240/Math.max(photo.width,photo.height));
+ c.width=Math.round(photo.width*scale);c.height=Math.round(photo.height*scale);g.drawImage(photo,0,0,c.width,c.height);
+ const stage=$('.paperStage'),handles=Array.from(stage.querySelectorAll('.handle'));
+ function draw(){
+  const coords=cropPoints.map(([x,y])=>100*x+','+100*y);
+  $('#quad polygon').setAttribute('points',coords.join(' '));
+  $('#quad path').setAttribute('d','M0,0H100V100H0Z M'+coords.join(' L')+'Z');
+  handles.forEach((b,i)=>{b.style.left=(100*cropPoints[i][0])+'%';b.style.top=(100*cropPoints[i][1])+'%'})
+ }
+ function reset(auto){
+  cropPoints=auto&&cropSuggested?structuredClone(cropSuggested):wholePaper();
+  $('#cropInfo').textContent=auto&&cropSuggested?'Bords détectés. La perspective sera redressée.':auto?'Bords peu visibles. Ajuste le cadre si nécessaire.':'La photo entière sera analysée.';
+  draw()
+ }
+ $('#autoFrame').onclick=()=>reset(true);$('#allFrame').onclick=()=>reset(false);
+ const move=(i,x,y)=>{
+  const updated=cropPoints.slice();updated[i]=[x,y].map(a=>Math.max(0,Math.min(1,a)));
+  if(validPaper(updated)){cropPoints=updated;$('#cropInfo').textContent='Cadrage ajusté. La photo d’origine reste disponible.';draw()}
+ };
+ handles.forEach((button,i)=>{
+  button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId)};
+  button.onpointermove=e=>{if(!button.hasPointerCapture(e.pointerId))return;const r=c.getBoundingClientRect();move(i,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)};
+  button.onkeydown=e=>{
+   const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;e.preventDefault();
+   move(i,cropPoints[i][0]+d[0]*.01,cropPoints[i][1]+d[1]*.01)
+  }
+ });
+ if(!keep)reset(true);else{$('#cropInfo').textContent='Ajuste les coins puis relance la lecture.';draw()}
 }
-const edges=()=>[0,1,2,3].map(i=>+$('#edge'+i).value);
 function rotatePhoto(){
  const c=document.createElement('canvas');c.width=photo.height;c.height=photo.width;
  const ctx=c.getContext('2d');ctx.translate(c.width,0);ctx.rotate(Math.PI/2);ctx.drawImage(photo,0,0);photo=c;cropScreen()
 }
 function cropPhoto(){
- const [l,r,t,b]=edges(),w=photo.width,h=photo.height,c=document.createElement('canvas');
- c.width=Math.round(w*(100-l-r)/100);c.height=Math.round(h*(100-t-b)/100);
- c.getContext('2d').drawImage(photo,w*l/100,h*t/100,c.width,c.height,0,0,c.width,c.height);
- photo=c;readAll([c])
+ try{currentCapture=flattenPaper(photo,cropPoints);readAll([currentCapture])}
+ catch(e){scanError(e)}
 }
 function progress(s){if($('#progress'))$('#progress').textContent=s}
 function stopEngine(){worker?.terminate();worker=null;stopRequest?.();stopRequest=null}
-function runOCR(data,token){
+function runOCR(data,token,report=progress){
  return new Promise((ok,no)=>{
   if(token!==run)return no(Error('Lecture annulée.'));
   if(!worker)worker=new Worker(new URL('lecteur.js',document.baseURI));
   const timer=setTimeout(()=>finish(null,Error('Temps de lecture dépassé. Découpe le ticket en photos plus courtes.')),65000);
   function finish(r,e){clearTimeout(timer);stopRequest=null;if(e)no(e);else ok(r)}
   stopRequest=()=>finish(null,Error('Lecture annulée.'));
-  worker.onmessage=({data})=>{if(token!==run)return;if(data.status)progress(data.status);else finish(data.result,data.error?Error(data.error):null)};
+  worker.onmessage=({data})=>{if(token!==run)return;if(data.status)report(data.status);else finish(data.result,data.error?Error(data.error):null)};
   worker.onerror=e=>{e.preventDefault();finish(null,Error(e.message||'La tâche de lecture ne démarre pas.'))};
   worker.postMessage(data)
  })
 }
-function grey(c){
- const k=Math.min(2.4,1580/c.width,3950/c.height,Math.sqrt(4600000/(c.width*c.height)));
+function grey(c,limit=1240){
+ const k=Math.min(2.4,limit/c.width,7350/c.height,Math.sqrt(6100000/(c.width*c.height)));
  const width=Math.round(c.width*k),height=Math.round(c.height*k);
  if(width<90||height<70)throw Error('Le cadrage est trop serré ou l’image trop petite.');
  const tmp=document.createElement('canvas');tmp.width=width;tmp.height=height;
@@ -97,26 +126,59 @@ function grey(c){
  if(dark>pixels.length*.78)for(let k=0;k<pixels.length;k++)pixels[k]=255-pixels[k];
  tmp.width=1;return {pixels,width,height}
 }
-async function photoText(c,id){
- const data=grey(c);let winner='',best=-1000,conf=0,local=false;
- for(const strong of [false,true]){
-  if(id!==run)throw Error('Lecture annulée.');
-  const payload={...data,strong};let r;
-  try{r=local?await readTicketLocal(payload,progress):await runOCR(payload,id)}
-  catch(e){
-   if(id!==run||/dépassé|incomplet|indisponible/.test(e.message))throw e;
-   stopEngine();local=true;progress('Démarrage du lecteur de secours…');
-   await new Promise(r=>setTimeout(r,25));r=await readTicketLocal(payload,progress)
+// Confronter les lectures sans fabriquer de montant. Une seconde passe peut
+// retrouver le montant payé sur une autre ligne que celle de la première.
+function chooseReading(attempts,db){
+ const options=attempts.map(v=>({...v,p:parseTicket(v.raw,db)}));
+ let picked=null;
+ for(const v of options){
+  const p=v.p,count=p.items.filter(i=>i.amount>0).length;
+  let score=receiptScore(v.raw,db)+v.conf/9,raw=v.raw,joined=false;
+  if(!p.total&&p.items.length&&sum(p.items)>0){
+   const evidence=options.filter(w=>w.pass!==v.pass&&w.p.total===sum(p.items)&&w.p.quality>=1).sort((a,b)=>b.p.quality-a.p.quality)[0];
+   if(evidence){
+    // Reprendre uniquement une ligne effectivement reconnue sur la même photo.
+    const extra=evidence.raw.split('\n').find(l=>{
+      const got=endingPrice(l.trim());return got&&Math.abs(got.value)===evidence.p.total&&priceRank(norm(got.label))>0
+    });
+    if(extra){raw+='\n'+extra;joined=true;score=receiptScore(raw,db)+v.conf/9-6}
+   }
   }
-  for(const s of [r.text,r.aligned]){
-   const score=receiptScore(s,db)+r.confidence/16;
-   if(s.trim()&&score>best){best=score;winner=s;conf=r.confidence}
-  }
-  const p=parseTicket(winner,db);
-  if(p.total&&sum(p.items)===p.total&&p.quality>1&&conf>=70)break
+  if(p.stated&&count!==p.stated)score-=12;
+  if(!picked||score>picked.score)picked={...v,raw,score,joined}
  }
- if(conf<70)metaScan+=' Lecture incertaine, vérifie chaque ligne.';
- return winner
+ return picked
+}
+async function photoText(c,id,deep=false){
+ let winner=null,local=false,attempts=[];
+ const passes=[{mode:0,width:1240},{mode:4,width:1240,strips:true},{mode:4,width:965,strips:true,fine:true}];
+ if(deep)passes.push({mode:3,width:1520,strips:true,fine:true},{mode:0,width:975,fine:true,psm:4});
+ for(const [pass,config] of passes.entries()){
+  if(id!==run)throw Error('Lecture annulée.');
+  const payload={...config,...grey(c,config.width),pass};let r;
+  const report=m=>progress('Passage '+(pass+1)+' sur '+passes.length+' · '+m);
+  try{
+   try{r=local?await readTicketLocal(payload,report):await runOCR(payload,id,report)}
+   catch(e){
+    if(id!==run||/dépassé|incomplet|indisponible/.test(e.message))throw e;
+    stopEngine();local=true;report('Démarrage du lecteur de secours…');
+    await new Promise(r=>setTimeout(r,25));r=await readTicketLocal(payload,report)
+   }
+  }catch(e){
+   if(id!==run||!winner)throw e;
+   metaScan+=' Un passage a été interrompu. Contrôle le résultat.';break
+  }
+  if(id!==run)throw Error('Lecture annulée.');
+  for(const raw of new Set([r.text,r.aligned]))if(raw.trim())attempts.push({raw,conf:r.confidence,pass});
+  winner=chooseReading(attempts,db);
+  if(!winner)continue;
+  const p=parseTicket(winner.raw,db),found=p.items.filter(i=>i.amount>0).length;
+  if(!deep&&p.total>0&&found&&sum(p.items)===p.total&&(!p.stated||found===p.stated)&&(pass>0||(p.quality>1&&winner.conf>=73)))break
+ }
+ if(!winner)return '';
+ if(winner.joined)metaScan+=' Montant vérifié par une autre lecture de cette photo.';
+ if(winner.conf<72)metaScan+=' Certains caractères sont peu lisibles. Vérifie les libellés.';
+ return winner.raw
 }
 function previewData(c){
  const small=document.createElement('canvas'),k=Math.min(1,1200/c.width,3000/c.height);small.width=Math.round(c.width*k);small.height=Math.round(c.height*k);
@@ -152,16 +214,17 @@ function scanError(e){
 function waiting(){
  show('Lecture sur cet appareil','<div class="empty"><div class="loader"></div><b id="progress" aria-live="polite">Préparation de l’image…</b><small id="pageN"></small><small>Aucune photo n’est envoyée.</small></div>',btn('cancel','Annuler','','btn soft full'))
 }
-async function readAll(parts,diagnostic=false){
+async function readAll(parts,diagnostic=false,deep=false){
  const id=++run;metaScan='';waiting();let src='',texts=[];
  try{
   for(const [i,p] of parts.entries()){
    if(id!==run)return;
    $('#pageN').textContent=parts.length>1?'Photo '+(i+1)+' sur '+parts.length:'';
    if(p.type==='application/pdf'||/\.pdf$/i.test(p.name||'')){texts.push(...await pdfParts(p,id));continue}
-   const c=p instanceof HTMLCanvasElement?p:await loadPicture(p);
+   let c=p instanceof HTMLCanvasElement?p:await loadPicture(p);
+   if(!(p instanceof HTMLCanvasElement))c=flattenPaper(c,findPaper(c));
    if(!i)src=previewData(c);
-   texts.push(await photoText(c,id))
+   texts.push(await photoText(c,id,deep))
   }
   if(id!==run)return;
   const {raw,trimmed}=combineParts(texts);if(trimmed)metaScan+=' '+trimmed+' lignes de chevauchement retirées.';
@@ -177,13 +240,13 @@ async function readAll(parts,diagnostic=false){
 }
 async function selected(files){
  if(!files.length)return;
- endScan();photo=null;metaScan='';
+ endScan();photo=null;currentCapture=null;metaScan='';
  if(files.length>5)return scanError(Error('Sélectionne jusqu’à cinq photos du même ticket.'));
  if(files.length===1&&files[0].type!=='application/pdf'&&!/\.pdf$/i.test(files[0].name)){
   const id=++run;waiting();try{const pic=await loadPicture(files[0]);if(run===id){photo=pic;cropScreen()}}catch(e){if(id===run)scanError(e)}
  }else readAll(files)
 }
-function cancelRead(){run++;stopEngine();photo=null;imgSrc='';ocrText='';draft=null;metaScan='';lastFiles=[]}
+function cancelRead(){currentCapture=cropPoints=cropSuggested=null;run++;stopEngine();photo=null;imgSrc='';ocrText='';draft=null;metaScan='';lastFiles=[]}
 for(const k of ['cameraInput','galleryInput','pdfInput']){
  const input=document.getElementById(k);
  input.onchange=e=>{let files=Array.from(e.target.files);e.target.value='';selected(files)}

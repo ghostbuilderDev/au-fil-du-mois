@@ -49,7 +49,7 @@ const rules=[
  [8,/loyer|electricite|edf|engie|chauffage|fioul|habitation|logement|assurance maison/],
  [9,/abonnement|netflix|spotify|mobile|internet|orange fibre|forfait|sfr|bouygues/],
  [10,/habit|pantalon|chemise|chaussure|t shirt|pull |chaussette|vetement/],
- [0,/lait|oeuf|œuf|beurre|tomate|yaourt|legume|fruit|fromage|baguette|boulanger|pomme|poire|poulet|huile|banane|pates|jambon|farine|sauc|viande|steak|thon|saumon|pain|riz |cereale|confiture|patisser|biscu|sucre|chocol|cafe|boisson|biere|fromag|emmental|creme|jus |orange|carotte|oignon|champi|poisson|salade|courgette|mozza|pizza|eau |fraise|melon|raisin|merguez|epicerie|compote|choux|chou |soupe|coca|peche|biscuit|yaour|brioche|coquillette|choco|lardon|volaille|porc|boeuf|miel|frites|mineral|croissant|gateau|cornichon|cacao|the vert|pdt |kilo pomme/]
+ [0,/confiserie|bonbon|pitch|pasquier|chocolatine|viennois|pain au|lutti|creme dessert|crepe|brioche|madeleine|muesli|soda|cola|biscotte|jus de|yaourt|choco|sucette|pomme|bouteille|sirop|granola|limonade|lait|oeuf|œuf|beurre|tomate|yaourt|legume|fruit|fromage|baguette|boulanger|pomme|poire|poulet|huile|banane|pates|jambon|farine|sauc|viande|steak|thon|saumon|pain|riz |cereale|confiture|patisser|biscu|sucre|chocol|cafe|boisson|biere|fromag|emmental|creme|jus |orange|carotte|oignon|champi|poisson|salade|courgette|mozza|pizza|eau |fraise|melon|raisin|merguez|epicerie|compote|choux|chou |soupe|coca|peche|biscuit|yaour|brioche|coquillette|choco|lardon|volaille|porc|boeuf|miel|frites|mineral|croissant|gateau|cornichon|cacao|the vert|pdt |kilo pomme/]
 ];
 function guess(name,db,product=false){
  let k=norm(name);if(!k)return 12;

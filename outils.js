@@ -1,49 +1,38 @@
 'use strict';
-function toolsMenu(){
- show('Mes outils','<div class="stack">'+[
- ['quick','Dicter ou écrire un achat','edit'],['assist','Interroger mon journal','spark'],['prices','Suivre les prix','cart'],
- ['caps','Budgets par catégorie','bilan'],['goals','Mes objectifs d’épargne','star'],['recur','Charges et abonnements','loop'],['plan','Plafond et factures du mois','journal'],['prefs','Installation et sauvegardes','prefs']
- ].map(([id,t,k])=>btn(id,t,k,'btn soft full')).join('')+'</div>')
-}
-function updateTips(){
- const root=$('#insights');if(!root)return;
- const m=month(today()),data=stats(db,m),caps=db.caps?.[m]||{},alerts=[];
- const due=data.pending.filter(b=>b.date<=shift(today(),5)).sort((a,b)=>a.date.localeCompare(b.date))[0];
- if(due)alerts.push(btn('plan',esc(due.name)+' · '+fmt(due.date)+' · '+money(due.amount)+' à confirmer','loop','note warn full'));
- for(const [key,v] of Object.entries(caps)){
-  const used=sum(flatten(data.tx).filter(i=>i.cat===+key));if(used>=v*.8)alerts.push(btn('caps',categories[key]+' · '+money(used)+' sur '+money(v),'bilan','note warn full'))
- }
- if(!vaultKey&&!demo&&db.tx.length>0&&db.tx.length<4)alerts.push(btn('protect','Protéger mon carnet par phrase secrète','lock','text full'));
- root.innerHTML=alerts.length?'<div class="stack section">'+alerts.slice(0,3).join('')+'</div>':''
-}
+function toolsMenu(){toolSheet()}
+function updateTips(){smartAlerts()}
 function caps(){
  const m=activeMonth,limit=db.caps?.[m]||{},tx=ofMonth(db,m);
  show('Enveloppes · '+fmtM(m),'<div class="stack"><small>Montants facultatifs. Chaque achat actualise son enveloppe et une alerte apparaît à partir de 80 %. Ces plafonds ne sont pas déduits une deuxième fois du budget.</small>'+
  categories.map((v,k)=>{
  const spent=sum(flatten(tx).filter(i=>i.cat===k));
  return '<div class="row capInput"><div><b>'+v+'</b><small class="'+(limit[k]&&spent>limit[k]?'negative':'')+'">'+money(spent)+' dépensés</small></div><input inputmode="decimal" aria-label="Plafond '+v+'" placeholder="Libre" value="'+(limit[k]?val(limit[k]):'')+'" id="cap'+k+'"></div>'
- }).join('')+'</div>',btn('saveCaps','Enregistrer les plafonds','tick','btn full'))
+ }).join('')+tickBox('carryCaps','Reprendre ces enveloppes les 11 mois suivants, sans remplacer les montants déjà définis.')+'</div>',btn('saveCaps','Enregistrer les plafonds','tick','btn full'))
 }
 async function saveCaps(){
  const s={};for(const k of categories.keys()){
   const raw=$('#cap'+k).value.trim(),v=cents(raw);
   if(raw&&!(v>0))return alert('Vérifie le plafond pour '+categories[k]+'.');if(raw)s[k]=v
  }
- if(await commit({...db,caps:{...db.caps,[activeMonth]:s}})){modal.close();render();notice('Enveloppes enregistrées')}
+ const values={...db.caps,[activeMonth]:s};
+ if($('#carryCaps').checked)for(let i=1;i<12;i++){
+  const m=addM(activeMonth,i);if(m<='2199-12')values[m]={...s,...values[m]}
+ }
+ if(await commit({...db,caps:values})){modal.close();render();notice('Enveloppes enregistrées')}
 }
 function goals(){
  const list=db.goals||[];
  show('Mon épargne','<div class="stack"><small>Indique ce que tu as déjà mis de côté. Cette vue suit tes objectifs sans créer de dépense ni modifier le plafond.</small>'+
- list.map(x=>'<div class="panel"><div class="row"><b class="ellips">'+esc(x.name)+'</b>'+iconbtn('goal:'+x.id,'Modifier','edit')+'</div><div class="track"><span style="width:'+(masked?0:Math.min(100,x.saved*100/x.target))+'%"></span></div><div class="row"><span>'+money(x.saved)+' sur '+money(x.target)+'</span><b>'+money(Math.max(x.target-x.saved,0))+' à mettre de côté</b></div></div>').join('')+btn('goal','Nouvel objectif','plus','btn full')+'</div>')
+ list.map(x=>'<div class="panel"><div class="row"><b class="ellips">'+esc(x.name)+'</b>'+iconbtn('goal:'+x.id,'Modifier','edit')+'</div><div class="track"><span style="width:'+(masked?0:Math.min(100,x.saved*100/x.target))+'%"></span></div><div class="row"><span>'+money(x.saved)+' sur '+money(x.target)+'</span><b>'+money(Math.max(x.target-x.saved,0))+' à mettre de côté</b></div>'+goalRate(x)+btn('contribute:'+x.id,'Ajouter un versement','plus')+'</div>').join('')+btn('goal','Nouvel objectif','plus','btn full')+'</div>')
 }
 function goal(id){
  const g=db.goals?.find(x=>x.id===id);
- show('Objectif d’épargne','<div class="stack">'+input('goalName','Projet',g?.name||'','placeholder="Imprévus, vacances…" maxlength="120"')+input('goalTarget','Somme souhaitée (€)',g?val(g.target):'','inputmode="decimal"')+input('goalSaved','Déjà de côté (€)',g?val(g.saved):'0','inputmode="decimal"')+(g?btn('delGoal:'+id,'Retirer cet objectif','trash','text negative'):'')+'</div>',btn('goals','Retour')+btn('storeGoal:'+(id||''),'Enregistrer','tick','btn'))
+ show('Objectif d’épargne','<div class="stack">'+input('goalName','Projet',g?.name||'','placeholder="Imprévus, vacances…" maxlength="120"')+input('goalTarget','Somme souhaitée (€)',g?val(g.target):'','inputmode="decimal"')+input('goalSaved','Déjà de côté (€)',g?val(g.saved):'0','inputmode="decimal"')+input('goalUntil','Mois cible (facultatif)',g?.until||'','type="month"')+(g?btn('delGoal:'+id,'Retirer cet objectif','trash','text negative'):'')+'</div>',btn('goals','Retour')+btn('storeGoal:'+(id||''),'Enregistrer','tick','btn'))
 }
 async function storeGoal(id){
  const name=$('#goalName').value.trim(),target=cents($('#goalTarget').value),saved=cents($('#goalSaved').value);
  if(!name||!(target>0)||!(saved>=0))return alert('Vérifie les montants et le nom du projet.');
- const goals=(db.goals||[]).filter(g=>g.id!==id);goals.push({name,id:id||uid(),target,saved});if(await commit({...db,goals}))showGoals()
+ const goals=(db.goals||[]).filter(g=>g.id!==id);goals.push({name,id:id||uid(),target,saved,until:$('#goalUntil').value||undefined});if(await commit({...db,goals}))showGoals()
 }
 function showGoals(){render();goals()}
 function recurring(db){
@@ -71,7 +60,7 @@ function recur(){
 function repeat(t){
  const m=addM(month(t.date),1);
  if(db.bills.some(b=>month(b.date)===m&&norm(t.name)===norm(b.name)))return alert('Cette charge est déjà prévue pour ce mois.');
- activeMonth=m;bill();$('#billName').value=t.name;$('#billAmount').value=val(t.amount);
+ setPeriod(m);bill();if($('#billAccount'))$('#billAccount').value=accOf(t);$('#billName').value=t.name;$('#billAmount').value=val(t.amount);
  $('#billDate').value=[m+t.date.slice(7),monthEnd(m)].sort()[0];$('#billCat').value=t.cat;render()
 }
 function priceUnit(i){
@@ -146,6 +135,12 @@ function answerQuestion(text){
  if(/7 jours|semaine/.test(q)){from=shift(now,-6);to=now;label='7 derniers jours'}
  if(/aujourd hui|hier/.test(q)){from=to=q.includes('hier')?shift(now,-1):now;label=fmtD(from)}
  const tx=db.tx.filter(t=>t.date>=from&&t.date<=to),s=stats(db,mo);
+ if(/par jour|chaque jour|depenser aujourd hui/.test(q)){
+  const r=dailyRoom(db,mo);return !r?'Définis le plafond du mois en cours pour obtenir un repère quotidien.':r.left<0?'Le plafond est dépassé de '+money(-r.left)+', charges prévues comprises.':money(r.perDay)+' par jour sur '+countLabel(r.days,'jour')+', aujourd’hui inclus et charges prévues déduites.'
+ }
+ if(/echeance|factures? a payer|charges? a (regler|venir)/.test(q))return fmtM(mo)+' · '+money(s.future)+' de charges et '+money(s.expected)+' de revenus à confirmer.';
+ if(/rembours/.test(q))return label+' · '+money(sum(tx.filter(t=>t.kind===2)))+' de remboursements saisis.';
+ if(/solde/.test(q))return listAccounts(db).length?'Aujourd’hui · '+money(sum(listAccounts(db),a=>accountAt(db,a)))+' sur les comptes suivis, selon tes saisies.':'Ajoute un premier compte dans Budget pour suivre ton solde.';
  if(/reste|disponible/.test(q))return s.limit?fmtM(mo)+' · '+money(s.left)+' disponibles après les charges prévues.':'Définis le plafond du mois pour connaître le reste.';
  if(/revenu|salaire|rentrees/.test(q))return label+' · '+money(sum(tx.filter(t=>t.kind===1)))+' de revenus saisis.';
  if(/plus gros|premier poste|le plus|ou va/.test(q)){const top=breakdown(tx)[0];return top?label+' · '+top.label+' en tête, avec '+money(top.amount)+'.':'Aucun achat enregistré.'}
@@ -158,7 +153,7 @@ function answerQuestion(text){
  return label+' · '+money(sum(items))+' pour « '+term+' » sur '+countLabel(new Set(items.map(i=>i.t.id)).size,'opération')+'.'
 }
 function assistantLocal(){
- const suggestions=['Combien pour les courses ce mois ?','Où va mon argent ?','Petits achats sur 7 jours','Combien me reste-t-il ?'];
+ const suggestions=['Combien pour les courses ce mois ?','Où va mon argent ?','Petits achats sur 7 jours','Combien me reste-t-il ?','Combien puis-je dépenser par jour ?','Mes prochaines échéances ?'];
  show('Mes questions','<div class="stack"><small>Réponses calculées dans ton carnet à partir des mots de ta question. Essaie un magasin, un article, un motif ou un poste.</small><input type="search" aria-label="Question" id="question" placeholder="Combien chez Lidl ce mois ?">'+btn('answer','Calculer','bilan','btn')+'<div class="note" role="status" id="answer" hidden></div>'+suggestions.map((q,i)=>btn('ask:'+i,q,'','btn soft slim')).join('')+'</div>');
  $('#question').onkeydown=e=>{if(e.key==='Enter')respond()}
 }
@@ -211,7 +206,7 @@ function csvRows(text){
  if(quote)throw Error('Guillemets incomplets dans le fichier.');
  return result
 }
-function bankData(raw){
+function bankData(raw,account){
  const rows=csvRows(raw),cols=rows.shift()?.map(norm)||[];
  const idx=pattern=>cols.findIndex(c=>pattern.test(c));
  const when=idx(/^date$|^date (operation|de l operation|comptable|d operation)$/),title=idx(/^(libelle|libelle operation|libelle de l operation|description|intitule|beneficiaire|operation)$/),amount=idx(/^montant( eur| en euro| en euros)?$/),debit=idx(/^debit/),credit=idx(/^credit/);
@@ -225,7 +220,8 @@ function bankData(raw){
   const date=(row[when]||'').replace(/^(\d\d)[/.-](\d\d)[/.-](\d{4})$/,'$3-$2-$1');
   if(!name||!a||!validDay(date)||date>today()){ignored++;continue}
   const t={...blank(a<0?0:1),name,amount:Math.abs(a),date,cat:guess(name,db),mode:/prelevement|prlv/.test(norm(name))?2:0};
-  const duplicate=[...db.tx,...tx.map(i=>i.t)].some(i=>i.kind===t.kind&&i.amount===t.amount&&Math.abs(day(t.date)-day(i.date))<=3*86400000);
+  if(account)t.account=account;
+  const duplicate=[...db.tx,...tx.map(i=>i.t)].some(i=>accOf(i)===accOf(t)&&i.kind===t.kind&&i.amount===t.amount&&Math.abs(day(t.date)-day(i.date))<=3*86400000);
   const transfer=/\b(virement|vir|retrait|transfert|epargne|remboursement|debit differe)\b/.test(norm(name));
   tx.push({t,duplicate,transfer})
  }
@@ -233,13 +229,13 @@ function bankData(raw){
 }
 let bankReview=[];
 function fileCSV(){
- show('Importer un relevé','<div class="stack"><div class="note">Import local facultatif, sans connexion à la banque. Utilise un CSV en euros avec une opération par ligne. Le premier champ peut contenir la date au format JJ/MM/AAAA.</div><small>Colonnes attendues · Date, Libellé, Montant (négatif pour un achat), ou Date, Libellé, Débit, Crédit. Les virements, retraits et doublons probables sont décochés par défaut.</small><label class="button nativeInput">Choisir mon CSV<input type="file" id="csvLocal" accept=".csv,text/csv"></label><small>Pour rétablir un ancien carnet, utilise la restauration JSON dans les réglages.</small></div>');
+ show('Importer un relevé','<div class="stack"><div class="note">Import local facultatif, sans connexion à la banque. Utilise un CSV en euros avec une opération par ligne. Le premier champ peut contenir la date au format JJ/MM/AAAA.</div><small>Colonnes attendues · Date, Libellé, Montant (négatif pour un achat), ou Date, Libellé, Débit, Crédit. Les virements, retraits et doublons probables sont décochés par défaut.</small>'+accountSelect('bankAccount','Compte destinataire')+'<label class="button nativeInput">Choisir mon CSV<input type="file" id="csvLocal" accept=".csv,text/csv"></label><small>Pour rétablir un ancien carnet, utilise la restauration JSON dans les réglages.</small></div>');
  $('#csvLocal').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
+  const f=e.target.files[0],source=$('#bankAccount')?.value;if(!f)return;
   try{
    if(f.size>1500000)throw Error('Choisis un relevé plus court.');
    const bytes=await f.arrayBuffer();let raw;try{raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{raw=new TextDecoder('windows-1252').decode(bytes)}
-   const {tx,ignored}=bankData(raw);if(!tx.length||tx.length>500)throw Error('Choisis un relevé de 1 à 500 opérations reconnues.');
+   if(!modal.open||!$('#csvLocal')||demo||locked)return;const {tx,ignored}=bankData(raw,source);if(!tx.length||tx.length>500)throw Error('Choisis un relevé de 1 à 500 opérations reconnues.');
    bankReview=tx;
    show('Vérifier le relevé','<div class="stack"><small>'+countLabel(ignored,'ligne ignorée','lignes ignorées')+'. Contrôle les opérations avant de les inclure. Pour un remboursement, change le type après import dans le journal.</small>'+
     tx.map(({t,duplicate,transfer},i)=>'<label class="review"><input type="checkbox" class="bankcheck" value="'+i+'" '+(duplicate||transfer?'':'checked')+'><span>'+esc(t.name)+'<small>'+fmtD(t.date)+' · '+(t.kind?'+':'−')+money(t.amount)+(duplicate?' · doublon possible':'')+(transfer?' · à contrôler':'')+'</small></span></label>').join('')+'</div>',btn('importChecked','Ajouter la sélection','tick','btn full'))
@@ -252,8 +248,10 @@ document.addEventListener('click',async e=>{
  if(k==='importChecked'){
   const items=Array.from(document.querySelectorAll('.bankcheck:checked'),i=>bankReview[+i.value].t);
   if(!items.length)return alert('Choisis les lignes à ajouter.');
-  if(confirm('Ajouter '+items.length+' opérations à ton carnet ?')&&await commit({...db,tx:[...items,...db.tx]})){bankReview=[];modal.close();render();notice('Import terminé')}
+  const before=db;if(confirm('Ajouter '+items.length+' opérations à ton carnet ?')&&await commit({...db,tx:[...items,...db.tx]})){bankReview=[];modal.close();render();undoable(before,'Import terminé')}
  }
 });
 modal.addEventListener('close',()=>{bankReview=[]});
 
+
+document.addEventListener('click',dailyAction);

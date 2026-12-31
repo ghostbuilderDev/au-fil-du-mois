@@ -3,11 +3,15 @@ let installPrompt=null,offlineMessage='Préparation du mode hors ligne…',pendi
 const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function updateOffline(){
  const label=$('.offline-state');if(label&&label.textContent!==offlineMessage)label.textContent=offlineMessage;
- if($('#installGroup'))setupInstall()
+ if($('#installGroup'))setupInstall();
+ if(pendingUpdate&&!$('#newVersion')&&!locked){
+  const button=document.createElement('button');button.id='newVersion';button.className='text full';button.dataset.go='prefs';button.textContent='Mise à jour disponible · Ouvrir les réglages';
+  $('#status').after(button)
+ }
 }
 function setupInstall(){
  const group=$('#installGroup');if(!group)return;
- group.innerHTML='<small>Au fil du mois · 2.1.1</small><p class="small">'+esc(offlineMessage)+'</p>'+
+ group.innerHTML='<small>Au fil du mois · 3.0.0</small><p class="small">'+esc(offlineMessage)+'</p>'+
  (standalone()?'<small>Application installée</small>':btn('installPwa','Installer sur mon téléphone','save','btn soft full'))+
  (pendingUpdate?btn('refreshPwa','Appliquer la mise à jour','loop','btn full'):'')
 }

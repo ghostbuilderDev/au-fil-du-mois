@@ -23,12 +23,14 @@ const initDB=()=>({version:1,tx:[],bills:[],limits:{}});
 const uid=()=>crypto.randomUUID();
 function stats(db,m){
  const tx=ofMonth(db,m),spent=sum(tx,net),income=sum(tx.filter(t=>t.kind===1)),limit=db.limits[m]||0;
- const bills=db.bills.filter(b=>month(b.date)===m),pending=bills.filter(b=>!tx.some(t=>t.bill===b.id)),future=sum(pending),left=limit-spent-future;
- return {tx,spent,income,bills,pending,limit,future,left};
+ const bills=db.bills.filter(b=>month(b.date)===m),confirmed=new Set(tx.map(t=>t.bill).filter(Boolean));
+ const unconfirmed=bills.filter(b=>!confirmed.has(b.id)),pending=unconfirmed.filter(b=>!b.income);
+ const expected=sum(unconfirmed.filter(b=>b.income)),future=sum(pending),left=limit-spent-future;
+ return {tx,spent,income,bills,pending,unconfirmed,expected,limit,future,left};
 }
 function linesOf(t){return t.items.length?t.items:[{name:t.name,cat:t.cat,amount:t.amount}]}
 function flatten(tx){return tx.filter(t=>t.kind!==1).flatMap(t=>linesOf(t).map(i=>({...i,amount:i.amount*(t.kind===2?-1:1),t})))}
-const keyFor=(i,by)=>by==='cat'?categories[i.cat]:by==='store'?i.t.name:by==='reason'?motifs[i.t.reason]:i.name;
+const keyFor=(i,by)=>by==='mode'?modes[i.t.mode]:by==='cat'?categories[i.cat]:by==='store'?i.t.name:by==='reason'?motifs[i.t.reason]:i.name;
 function breakdown(tx,by='cat'){
  let groups=new Map();
  for(let i of flatten(tx)){
@@ -67,14 +69,16 @@ function validDB(x){
  const ix=(n,arr)=>Number.isInteger(n)&&n>=0&&n<arr.length;
  const base=t=>t&&id(t.id)&&validDay(t.date)&&num(t.amount)&&label(t.name)&&ix(t.cat,categories);
  if(!(x&&x.version===1&&Array.isArray(x.tx)&&Array.isArray(x.bills)&&x.limits&&typeof x.limits==='object'&&!Array.isArray(x.limits)))return false;
- if(x.goals!==undefined&&(!Array.isArray(x.goals)||!x.goals.every(g=>g&&id(g.id)&&label(g.name)&&num(g.target)&&(g.saved===0||num(g.saved)))||new Set(x.goals.map(g=>g.id)).size!==x.goals.length))return false;
+ if(x.goals!==undefined&&(!Array.isArray(x.goals)||!x.goals.every(g=>g&&id(g.id)&&label(g.name)&&(g.until===undefined||typeof g.until==="string"&&validDay(g.until+"-01"))&&num(g.target)&&(g.saved===0||num(g.saved)))||new Set(x.goals.map(g=>g.id)).size!==x.goals.length))return false;
  if(x.caps!==undefined&&(!x.caps||typeof x.caps!=='object'||Array.isArray(x.caps)||!Object.entries(x.caps).every(([k,s])=>validDay(k+'-01')&&s&&typeof s==='object'&&Object.entries(s).every(([ix0,v])=>String(+ix0)===ix0&&ix(+ix0,categories)&&num(v)))))return false;
  if(!Object.entries(x.limits).every(([k,n])=>validDay(k+'-01')&&num(n)))return false;
+ if(!x.tx.every(t=>t&&typeof t==='object'&&(t.checked===undefined||typeof t.checked==='boolean')))return false;
+ if(!validAdditions(x,id,num,label))return false;
  if(!x.bills.every(base)||new Set([...x.tx,...x.bills].map(b=>b.id)).size!==x.bills.length+x.tx.length)return false;
  const seen=new Set();
  return x.tx.every(t=>{
   if(!base(t)||!ix(t.reason,motifs)||!ix(t.kind,types)||!ix(t.mode,modes)||typeof t.note!=='string'||t.note.length>500||!Number.isSafeInteger(t.time)||!Array.isArray(t.items))return false;
-  if(t.bill){if(t.kind!==0||seen.has(t.bill)||!x.bills.some(b=>b.id===t.bill&&month(b.date)===month(t.date)))return false;seen.add(t.bill)}
-  return !t.items.length||(t.kind!==1&&t.items.every(i=>label(i.name)&&num(i.amount,true)&&ix(i.cat,categories))&&sum(t.items)===t.amount);
+  if(t.bill){if(seen.has(t.bill)||!x.bills.some(b=>b.id===t.bill&&t.kind===(b.income?1:0)&&month(b.date)===month(t.date)))return false;seen.add(t.bill)}
+  return !t.items.length||(t.kind!==1&&t.items.every(i=>i&&label(i.name)&&num(i.amount,true)&&ix(i.cat,categories))&&sum(t.items)===t.amount);
  })
 }

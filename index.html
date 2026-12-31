@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7fb">
+<title>Au fil du mois · Mon budget personnel</title>
+<link rel="icon" href="marque.svg"><link rel="stylesheet" href="style.css">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Au fil du mois">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<script src="lecteur.js" defer></script><script src="lecture.js" defer></script><script src="moteur.js" defer></script><script src="app.js" defer></script><script src="scanner.js" defer></script>
+<script src="coffre.js" defer></script><script src="outils.js" defer></script><script src="pwa.js" defer></script>
+</head>
+<body>
+<header><div class="top">
+<button class="brand" data-go="home"><img src="marque.svg" width="38" height="38" alt="">Au fil du mois</button>
+<nav id="menu" aria-label="Navigation principale"></nav>
+<div class="inline actions"><button data-go="eyes" id="eyes" class="round" aria-label="Masquer les montants"></button><button data-go="prefs" id="settings" class="round" aria-label="Réglages et sauvegarde"></button></div>
+</div></header>
+<div id="status" role="status"></div>
+<main id="body"><section class="card section stack"><h2>Mon carnet de budget</h2><a class="button" href="#scanner">Scanner un ticket</a><p class="small">Démarrage… Si cette page reste affichée, ouvre l’adresse GitHub Pages dans Chrome et vérifie ta connexion.</p></section></main>
+<section id="scanner" aria-labelledby="titreScan"><div class="scanInner stack">
+<div class="row"><h2 id="titreScan">Scanner un ticket</h2><button class="round" type="button" id="closeScanner" aria-label="Fermer le scanner">✕</button></div>
+<div class="note" id="nativeHint">Si la lecture ne démarre pas, ouvre l’application dans Chrome depuis son adresse HTTPS.</div>
+<label class="button nativeInput"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v13H3ZM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0"/></svg>Prendre une photo<input type="file" id="cameraInput" accept="image/*" capture="environment"></label>
+<div class="pair"><label class="button alt nativeInput">Galerie<input type="file" id="galleryInput" accept="image/*" multiple></label><label class="button alt nativeInput">Ticket PDF<input id="pdfInput" type="file" accept=".pdf,application/pdf"></label></div>
+<small>Pour un ticket long, choisis jusqu’à cinq photos dans l’ordre. Le PDF peut contenir cinq pages.</small>
+<button class="btn soft" id="openLive">Ouvrir la caméra en direct</button>
+<small id="camIssue" aria-live="polite"></small>
+<div id="livebox" hidden><video id="lens" playsinline muted autoplay></video><div class="pair"><button class="btn" id="snap">Capturer</button><button class="btn alt" id="stopLive">Arrêter</button></div></div>
+<details><summary>Coller le texte d’un reçu</summary><textarea id="pasted" placeholder="Enseigne, date, articles, total…" aria-label="Texte du reçu"></textarea><button id="ocrTextBtn" class="btn full">Analyser le texte</button></details>
+<hr><button id="diagBtn" class="text">Tester le scanner avec un ticket fictif</button>
+<button id="manualBtn" class="text">Saisir sans justificatif</button>
+</div></section>
+<dialog id="modal" aria-labelledby="titre"></dialog>
+<div id="notice" role="status"></div>
+<input type="file" id="restore" accept="application/json,.json" hidden>
+<noscript>Active JavaScript pour ouvrir ton carnet de budget.</noscript>
+</body></html>

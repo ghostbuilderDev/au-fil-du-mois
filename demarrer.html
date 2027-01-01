@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7fb">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+<title>Mon carnet · Au fil du mois</title>
+<link rel="icon" href="marque.svg"><link rel="stylesheet" href="style.css">
+<style>body{display:grid;min-height:100dvh;place-items:center;padding:22px}main{width:min(100%,420px)}h1{font-size:25px}p{margin:0}</style>
+<script src="depart.js" defer></script>
+</head>
+<body>
+<main class="card stack">
+<img src="marque.svg" width="48" height="48" alt="">
+<h1>Au fil du mois</h1>
+<p id="info" role="status">Ouverture de ton carnet…</p>
+<small>Si tu as déjà des données sur cet appareil, tu pourras les sauvegarder et choisir de les effacer.</small>
+<a id="resume" class="button" href="./#nouveau" hidden>Ouvrir mon carnet</a>
+<noscript>Active JavaScript pour ouvrir ton budget.</noscript>
+</main>
+</body>
+</html>

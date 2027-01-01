@@ -314,3 +314,6 @@ i.incomeDot{background:#128163}i.dueDot{background:#d77e19}
  .allowance{padding:10px 8px;gap:6px;font-size:13px}.allowance small{font-size:12px}
 }
 
+
+.btn.wipe{background:var(--red);color:white}
+@media(max-width:390px){.dfoot .btn.wipe{padding:10px;font-size:14px}}

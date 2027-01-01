@@ -44,13 +44,14 @@ const countLabel=(n,one,many=one+'s')=>n+' '+(n>1?many:one);
 const euros=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),cash=n=>euros.format(n/100);
 const money=n=>masked?'••• €':cash(n);
 const storageKey='afdm.v2.'+new URL('.',document.baseURI).pathname,modal=$('#modal');
-let db=initDB(),problem='',demo=false,masked=false,current='home',activeMonth=month(today()),metric=0,period=0,filter={},noticeTimer;
+const demo=false;
+let db=initDB(),problem='',masked=false,current='home',activeMonth=month(today()),metric=0,period=0,filter={},noticeTimer;
 let lastSaved=null,locked=false;
 try{lastSaved=localStorage.getItem(storageKey);if(lastSaved){const json=JSON.parse(lastSaved);if(json?.format==='afdm2')locked=true;else if(!validDB(json))throw Error();else db=json}}catch(e){problem='Stockage inaccessible ou données illisibles. Les nouvelles écritures sont bloquées.'}
 async function commit(next){
- if(problem&&!demo){alert(problem);return false}
+ if(problem){alert(problem);return false}
  if(!validDB(next)){alert('Vérifie les montants, les dates et les libellés. Aucune modification enregistrée.');return false}
- if(!demo&&!(await persist(next)))return false;
+ if(!(await persist(next)))return false;
  db=next;return true
 }
 function notice(s){clearTimeout(noticeTimer);$('#notice').textContent=s;noticeTimer=setTimeout(()=>$('#notice').textContent='',3400)}
@@ -87,16 +88,17 @@ function budgetCard(m){
 }
 function home(){
  const d=today(),m=month(d);activeMonth=m;
+ const fresh=!problem&&emptyNotebook(db);
  const past=shift(d,-6),week=db.tx.filter(t=>t.date>=past&&t.date<=d),list=ofMonth(db,m),vals=Array.from({length:7},(_,i)=>sum(week.filter(t=>t.date===shift(past,i)),net)),max=Math.max(...vals,1);
- return `<div class="title row"><div><h1>Aujourd’hui</h1><p class="muted cap">${fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div>${!demo&&!db.tx.length?btn('demo','Voir un exemple'):''}</div>
+ return `<div class="title row"><div><h1>Aujourd’hui</h1><p class="muted cap">${fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div></div>
  <div class="grid"><section class="hero"><img class="illu" src="ticket.svg" alt=""><div><div class="super">Dépenses nettes du jour</div><div class="big heroamt">${money(vals[6])}</div><span class="small">${countLabel(week.filter(t=>t.date===d&&t.kind===0).length,'achat enregistré','achats enregistrés')}</span></div>
  <div class="pair"><a href="#scanner" class="btn button" id="scanNow">${ico('scan')}Scanner un ticket</a>${btn('new','Ajouter','plus','btn alt')}</div></section>
- ${budgetCard(m)}</div>
+ ${fresh?firstBudget():budgetCard(m)}</div>
  ${favouriteBar()}<div class="shortcut">${btn('quick','Dicter ou écrire','edit')}${btn('assist','Mes questions','spark')}${btn('options','Mes outils','prefs')}</div><div id="insights"></div>
- <div class="grid section"><section class="card"><div class="subhead"><h2>Dernières opérations</h2>${btn('journal','Tout voir')}</div>
- ${db.tx.length?[...db.tx].sort(sortDate).slice(0,6).map(t=>entry(t,true)).join(''):empty('Ton carnet est prêt','Scanne un ticket ou ajoute un achat sans justificatif.',btn('example','Essayer un ticket fictif','journal','btn soft slim'))}</section>
+ ${fresh?'':`<div class="grid section"><section class="card"><div class="subhead"><h2>Dernières opérations</h2>${btn('journal','Tout voir')}</div>
+ ${db.tx.length?[...db.tx].sort(sortDate).slice(0,6).map(t=>entry(t,true)).join(''):empty('Ton carnet est prêt','Scanne un ticket ou ajoute un achat sans justificatif.')}</section>
  <div><section class="card"><div class="row"><h2>Sur 7 jours</h2><b>${money(sum(week,net))}</b></div><div class="bars">${vals.map((a,i)=>{const s=shift(past,i);return `<button class="bar ${i===6?'today':''}" data-go="day:${s}" aria-label="${fmtD(s)} · ${money(a)}" title="${money(a)}"><span><i style="height:${masked?0:Math.max(a,0)/max*100}%"></i></span>${cap(fmt(s,{weekday:'short'})).replace('.','')}</button>`}).join('')}</div></section>
- <section class="card section"><div class="subhead"><h2>Ce mois-ci</h2>${btn('bilan','Voir le bilan')}</div>${chart(list,'cat',m+'-01',d,4)}</section></div></div>`
+ <section class="card section"><div class="subhead"><h2>Ce mois-ci</h2>${btn('bilan','Voir le bilan')}</div>${chart(list,'cat',m+'-01',d,4)}</section></div></div>`}`
 }
 function monthCtrl(){return `<div class="month">${iconbtn('prev','Mois précédent','prev')}<strong>${fmtM(activeMonth)}</strong>${iconbtn('next','Mois suivant','next')}</div>`}
 function journal(){
@@ -146,7 +148,7 @@ function render(){
  if(locked)return;
  $('#menu').innerHTML=['home','journal','budget','bilan'].map((k,i)=>btn(k,['Aujourd’hui','Journal','Budget','Bilan'][i],k,current===k?'active':'')).join('');
  $('#menu .active').setAttribute('aria-current','page');$('#eyes').innerHTML=ico(masked?'hide':'eyes');$('#eyes').ariaLabel=masked?'Afficher les montants':'Masquer les montants';$('#settings').innerHTML=ico('prefs');
- $('#status').innerHTML=demo?'Exemple fictif · Modifications temporaires '+btn('exit','Quitter l’exemple'):problem?esc(problem):'';
+ $('#status').textContent=problem;
  $('#body').innerHTML=({home,journal,budget:budgetView,bilan})[current]()+`<div class="foot wrap">${ico('lock')} Sur cet appareil · ${btn('prefs','Sauvegarder')}<span class="offline-state"></span></div>`;
  if(current==='home'&&typeof updateTips==='function')updateTips();
  if(current==='journal'){
@@ -155,7 +157,7 @@ function render(){
   for(const [id,k] of [['category','cat'],['kind','kind']])$('#'+id).onchange=e=>{filter[k]=e.target.value===''?null:+e.target.value;matches()};
  }
 }
-function go(k){current=k;render();window.scrollTo(0,0)}
+function go(k){current=k;render();window.scrollTo(0,0);if(k==='home')startFromLink()}
 
 let draft=null,ocrText='',imgSrc='',run=0,worker=null,chooseCat=false;
 const blank=(kind=0)=>({id:uid(),kind,amount:0,date:today(),name:'',cat:12,mode:0,reason:0,note:'',items:[],time:Date.now()});
@@ -176,8 +178,8 @@ function scanSummary(x,actions=true){
 }
 function editor(){
  const x=draft,exists=db.tx.some(t=>t.id===x.id),has=x.items.length>0;
- show(exists?'Modifier l’opération':ocrText?(demo?'Vérifier le ticket fictif':'Vérifier le ticket'):x.bill?(x.kind?'Confirmer le revenu':'Confirmer le paiement'):'Nouvelle opération',
- `<div class="stack">${demo?'<small class="note">Mode exemple · Rien ne sera ajouté à ton carnet personnel.</small>':''}${!x.bill&&!has&&!ocrText?tabs('type',types,x.kind):'<div class="small">'+types[x.kind]+(x.bill?' · charge prévue':'')+'</div>'}
+ show(exists?'Modifier l’opération':ocrText?'Vérifier le ticket':x.bill?(x.kind?'Confirmer le revenu':'Confirmer le paiement'):'Nouvelle opération',
+ `<div class="stack">${!x.bill&&!has&&!ocrText?tabs('type',types,x.kind):'<div class="small">'+types[x.kind]+(x.bill?' · charge prévue':'')+'</div>'}
  ${ocrText?`${scanSummary(x)}<details><summary>Voir le ticket et le texte lu</summary>${imgSrc?'<img class="imgpreview" alt="Photo du ticket" src="'+imgSrc+'">':''}<textarea id="raw" aria-label="Texte du ticket">${esc(ocrText)}</textarea>${btn('reparse','Relire le texte corrigé')}</details>`:''}
  ${input('amount',x.kind===2?'Montant remboursé (€)':has?'Total payé (€)':'Montant (€)',x.amount?val(x.amount):'','inputmode="decimal" placeholder="0,00" class="amount" autocomplete="off"')}
  ${input('name',x.kind===1?'Origine du revenu':'Magasin ou libellé (facultatif)',x.name,'maxlength="160" placeholder="'+(x.kind===1?'Salaire, autre revenu…':'Ex. Boulangerie')+'"')}
@@ -194,7 +196,7 @@ function editor(){
  ${exists?'<div class="inline wrap">'+btn('again:'+x.id,'Dupliquer aujourd’hui','plus')+(x.kind===0?btn('refund:'+x.id,'Saisir un remboursement','loop'):'')+'</div>':''}
  ${exists&&x.bill?btn('detach:'+x.id,'Détacher de l’échéance','loop'):''}
  ${exists?btn('del','Supprimer cette opération','trash','text negative'):''}
- ${demo?'':'<small>Seules les informations validées sont conservées dans ce navigateur.</small>'}</div>`,btn('save',exists?'Enregistrer les modifications':'Enregistrer','tick','btn full'));
+ <small>Seules les informations validées sont conservées dans ce navigateur.</small></div>`,btn('save',exists?'Enregistrer les modifications':'Enregistrer','tick','btn full'));
  if(has)paintLines();
  $('#amount').oninput=reconcile;
  if($('#cat')){
@@ -244,7 +246,7 @@ async function save(){
   if(found&&confirm('Ce montant correspond à une échéance prévue. La marquer comme confirmée ?'))x.bill=found.id
  }
  const before=db;
- if(await commit({...db,tx:[x,...other]})){modal.close();if(current==='journal'&&!before.tx.some(t=>t.id===x.id)){activeMonth=month(x.date);filter={}}render();undoable(before,demo?'Exemple mis à jour':'Opération enregistrée')}
+ if(await commit({...db,tx:[x,...other]})){modal.close();if(current==='journal'&&!before.tx.some(t=>t.id===x.id)){activeMonth=month(x.date);filter={}}render();undoable(before,'Opération enregistrée')}
 }
 function analyse(text,img=''){
  let s=parseTicket(text,db);
@@ -265,19 +267,19 @@ function bill(id){scheduleForm(id)}
 function prefs(){
  show('Réglages et sauvegarde',`<div class="stack">
  <h3>Mon carnet personnel</h3><div id="installGroup"></div>
- ${!demo?secureSettings():''}
+ ${secureSettings()}
  <div class="note">Les écritures sont conservées dans ce navigateur sur cet appareil. Si tu effaces les données du navigateur ou changes de téléphone, il te faudra une sauvegarde.</div>
- ${demo?btn('exit','Quitter l’exemple','','btn'):btn('demo','Explorer un exemple fictif','journal','btn soft')}
- ${!demo?`<hr><h3>Mes données</h3>${backupInfo()}
+ <hr><h3>Mes données</h3>${backupInfo()}
  ${btn('backup',vaultKey?'Sauvegarde chiffrée (JSON)':'Sauvegarde complète (JSON)','save','btn')}${btn('restore','Restaurer une sauvegarde','loop','btn alt')}${btn('bankCSV','Importer un relevé CSV','journal','btn alt')}${btn('csv','Exporter les écritures (CSV)','save','btn alt')}
  <small>Le CSV reste en clair. Le JSON est chiffré si tu actives le chiffrement du carnet. Le CSV contient une ligne par article ou par opération simple. Seul le JSON permet de restaurer le carnet.</small>
- <details><summary>Effacer le carnet</summary>${btn('erase','Supprimer toutes les données','trash','text negative')}</details>`:''}
- <hr>${btn('testocr','Tester le scanner','scan','btn soft')}<details><summary>À propos de la lecture des tickets</summary>
+ ${!problem&&!emptyNotebook(db)?btn('erase','Remettre à zéro','trash','text negative'):''}
+ <hr><details><summary>À propos de la lecture des tickets</summary>
+ ${btn('testocr','Diagnostic du scanner','scan','btn soft')}
  <p class="small">Les images et PDF sont traités dans ce navigateur. Les photos ne sont pas conservées par le carnet. Le classement s’appuie sur des mots clés et sur les libellés déjà classés. Une photo floue, un ticket abrégé ou plusieurs prix sur une ligne peuvent fausser la lecture.</p>
  <small>Lecture avec <a href="Tesseract-LICENSE.md">Tesseract.js</a>, <a href="LICENCE-Apache.txt">Tesseract et le modèle français</a>, <a href="PDFjs-LICENSE.txt">PDF.js</a>. Police <a href="OFL.txt">DM Sans</a>.</small></details>
  </div>`);setupInstall()
 }
-function download(csv){
+function download(csv,reset=false){
  let data=vaultKey?JSON.stringify({...JSON.parse(lastSaved),bio:undefined}):JSON.stringify(db),ext='json';
  if(csv){
   let rows=[['Opération','Date','Type','Libellé','Article','Catégorie','Montant signé (€)','Paiement','Motif','Note','Compte','Pointée','Vers le compte','Virement interne (€)']];
@@ -286,28 +288,65 @@ function download(csv){
   data='\ufeff'+rows.map(row=>row.map((v,k)=>'"'+((k!==6&&/^[\s]*[=+@-]/.test(v)?"'":'')+v).replaceAll('"','""')+'"').join(';')).join('\r\n');ext='csv';
  }
  let link=document.createElement('a');link.download='Au-fil-du-mois-'+today()+'.'+ext;link.href=URL.createObjectURL(new Blob([data],{type:csv?'text/csv;charset=utf-8':'application/json'}));link.click();
- if(!csv)try{localStorage.setItem(backupKeyName(),today());render();prefs()}catch{}
+ if(!csv)try{localStorage.setItem(backupKeyName(),today());if(!reset){render();prefs()}}catch{}
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
 $('#restore').onchange=async e=>{
- const f=e.target.files[0];e.target.value='';if(!f||demo)return;
+ const f=e.target.files[0];e.target.value='';if(!f)return;
  try{
   await restoreInput(JSON.parse(await f.text()));
  }catch{alert('Sauvegarde non reconnue. Le carnet est inchangé.')}
 };
-let liveDB;
-function exampleDB(){
- const a=initDB(),m=month(today()),d=today();
- a.limits[m]=170000;
- const add=(name,amount,cat,n,reason=1,kind=0,items=[])=>a.tx.push({...blank(kind),date:shift(d,-n),name,cat,amount,reason,items,time:Date.now()-n*1000});
- add('Marché des Halles',4980,0,0,1,0,[['Fruits et légumes',1480,0],['Poulet fermier',1240,0],['Lait',320,0],['Lessive',990,1],['Shampooing',450,2],['Jeu de cartes',600,6],['Remise',-100,6]].map(([name,amount,cat])=>({name,amount,cat})));
- add('Café de la place',280,4,0,2);add('Station-service',5710,3,1);add('Boulangerie',490,0,2);add('Cinéma',2160,6,2,2);add('Pharmacie',1340,5,4,3);add('Supermarché',8320,0,5);add('Librairie',1490,6,6,4);add('Abonnement mobile',1599,9,10);add('Loyer',68000,8,Math.min(25,day(d).getDate()-1));add('Salaire',204000,11,day(d).getDate()-1,0,1);
- add('Épicerie',3450,0,33);add('Essence',4200,3,36);add('Café de la place',350,4,32,2);
- a.bills=[{name:'Électricité',id:uid(),date:monthEnd(m),cat:8,amount:7850},{name:'Prime',income:true,id:uid(),date:monthEnd(m),cat:11,amount:15000}];
- a.accounts=[{id:baseAccount,name:'Compte courant',opening:85000,date:m+'-01'},{id:uid(),name:'Espèces',opening:6000,date:m+'-01'}];
- a.tx[1].favorite=true;a.caps={[m]:{0:35000,4:13000,3:16000}};
- a.goals=[{id:uid(),name:'Week-end',saved:12000,target:48000,until:addM(m,5)}];return a
+
+function emptyNotebook(data){
+ return !data.tx.length&&!data.bills.length&&!Object.keys(data.limits).length&&
+  !data.accounts?.length&&!data.moves?.length&&!data.goals?.length&&
+  !Object.values(data.caps||{}).some(c=>Object.keys(c).length)
 }
+function firstBudget(){
+ return `<section class="card budgetcard">
+ <div class="stack"><h2>Mon premier budget</h2>
+ <small>Choisis ton plafond du mois et ajoute tes charges à ton rythme. Tu peux aussi commencer par un ticket.</small></div>
+ <div class="stack">${btn('plan','Configurer mon budget','budget','btn full')}
+ ${btn('account','Ajouter un compte','plus','btn soft full')}</div>
+ </section>`
+}
+function startFromLink(){
+ if(location.hash!=='#nouveau'||locked||modal.open)return;
+ history.replaceState(null,'',location.pathname+location.search);
+ if(problem){alert(problem);return}
+ if(!emptyNotebook(db))askReset();
+ else if(current!=='home')go('home')
+}
+function askReset(){
+ if(locked||inSave)return;
+ if(problem)return alert(problem);
+ if(emptyNotebook(db)){modal.close();go('home');notice('Ton carnet est déjà vide.');return}
+ if(window.self!==window.top)return alert('Ouvre l’application directement pour remettre le carnet à zéro.');
+ const n=db.tx.length,details=[countLabel(n,'opération'),countLabel(db.bills.length,'échéance'),countLabel(listAccounts(db).length,'compte')];
+ show('Repartir à zéro',`<div class="stack">
+ <div class="panel"><small>Sur cet appareil</small><b>${details.join(' · ')}</b></div>
+ <div class="note warn">Le carnet de ce navigateur sera vidé pour tous les mois. Les opérations, favoris, comptes, virements, plafonds, échéances et projets seront supprimés définitivement.</div>
+ <small>${vaultKey?'Ton verrouillage sera conservé. ':''}Tes fichiers de sauvegarde resteront disponibles. Tu peux faire une copie avant de continuer.</small>
+ ${btn('exportBeforeReset','Télécharger une sauvegarde','save','btn soft full')}
+ <small id="exportStatus" role="status"></small>
+ </div>`,btn('cancel','Annuler')+btn('wipeLocal','Vider mon carnet','trash','btn wipe'))
+}
+async function clearNotebook(button){
+ if(locked||inSave||problem||!modal.open||button!==modal.querySelector('[data-go="wipeLocal"]')||window.self!==window.top)return;
+ button.disabled=true;
+ try{
+  if(!await commit(initDB()))return;
+  try{localStorage.removeItem(backupKeyName())}catch{}
+  lastUndo=null;notice('');calendarFocus='';filter={};period=metric=0;
+  activeMonth=month(today());selectedGroups=[];groupBy='cat';interval=[];
+  bankReview=[];waitingRestore=null;cancelRead();
+  $('#pasted').value='';modal.close();modal.innerHTML='';
+  go('home');notice('Ton carnet est vide.')
+ }finally{button.disabled=false}
+}
+
+
 document.addEventListener('click',async e=>{
  const button=e.target.closest('[data-go]');if(!button||locked)return;const [k,v]=button.dataset.go.split(':');
  switch(k){
@@ -317,8 +356,6 @@ document.addEventListener('click',async e=>{
   if(next<'1900-01'||next>'2199-12')return;activeMonth=next;filter={};render();break}
  case 'eyes':masked=!masked;render();break;
  case 'prefs':prefs();break;
- case 'demo':if(!demo){lastUndo=null;notice('');liveDB=db;db=exampleDB();demo=true;modal.close();go('home')}break;
- case 'exit':if(demo){lastUndo=null;notice('');db=liveDB;demo=false;modal.close();go('home')}break;
  case 'clear':filter={};render();break;
  case 'day':activeMonth=month(v);filter={from:v,to:v};go('journal');break;
  case 'period':period=+v;render();break;
@@ -344,7 +381,6 @@ document.addEventListener('click',async e=>{
  case 'reframe':cropScreen(true);break;
  case 'deepOCR':if(currentCapture&&confirm('Relire la photo en cinq passages ? Les corrections en cours seront remplacées.'))readAll([currentCapture],false,true);break;
  case 'testocr':readAll([sample()],true);break;
- case 'example':if(!demo){liveDB=db;db=exampleDB();demo=true}db.tx=db.tx.filter(t=>!(norm(t.name)==='marche des halles'&&t.amount===4980));go('home');readAll([sample()]);break;
  case 'restore':$('#'+k).click();break;
  case 'reparse':{const raw=$(k==='paste'?'#pasted':'#raw').value;if(raw.trim())analyse(raw,k==='paste'?'':imgSrc);else alert('Colle d’abord le texte du ticket.');break}
  case 'plan':plan();break;
@@ -355,7 +391,9 @@ document.addEventListener('click',async e=>{
  case 'pay':confirmDue(v);break;
  case 'copy':await reusePrevious();break;
  case 'backup':case 'csv':if(!demo&&(!vaultKey||k!=='csv'||confirm('Le CSV sera en clair. Continuer ?')))download(k==='csv');break;
- case 'erase':if(!demo&&confirm('Les opérations, les comptes, les projets et les prévisions de ce navigateur seront perdus. Continuer ?')&&prompt('Saisis EFFACER pour confirmer.')==='EFFACER'&&await commit(initDB())){lastUndo=null;notice('');try{localStorage.removeItem(backupKeyName())}catch{}modal.close();go('home')}break
+ case 'erase':askReset();break;
+ case 'exportBeforeReset':download(false,true);$('#exportStatus').textContent='Vérifie que le fichier est dans tes téléchargements avant de vider le carnet.';break;
+ case 'wipeLocal':await clearNotebook(button);break;
  }
 });
 render();

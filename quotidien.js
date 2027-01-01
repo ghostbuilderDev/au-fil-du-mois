@@ -103,7 +103,7 @@ function accountForm(id){
  const list=listAccounts(db),a=list.find(x=>x.id===id),first=!list.length;
  const used=a&&(a.id===baseAccount||db.tx.some(t=>accOf(t)===id)||db.bills.some(b=>accOf(b)===id)||flows(db).some(m=>[m.to,m.from].includes(id)));
  show(a?'Repère du compte':'Nouveau compte',`<div class="stack">
- ${input('accName','Nom du compte',a?.name||(first?'Compte courant':''),'maxlength="46" placeholder="Espèces, livret…"')}
+ ${input('accName','Nom du compte',a?.name||'','maxlength="46" placeholder="Compte courant, espèces…"')}
  ${input('accDate','Date de départ',a?.date||today(),'type="date" max="'+today()+'"')}
  ${input('accValue','Solde au début de cette journée (€)',a?val(a.opening):'','inputmode="text" placeholder="0,00"')}
  <div class="note" id="accInfo"></div>

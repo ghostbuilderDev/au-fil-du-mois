@@ -1,9 +1,42 @@
 'use strict';
 const Courses=(()=>{
-const stores=['Carrefour','E.Leclerc','Lidl','Aldi','Intermarché'];
+// Les identifiants 0 à 4 restent réservés aux anciens relevés par enseigne.
+const groups=['Carrefour','E.Leclerc','Lidl','Aldi','Intermarché'];
 const palette=['#1b59bb','#1e77a9','#2245a3','#226581','#bc332e'];
+const branches={
+ 5:{chain:0,name:'Carrefour Villiers-en-Bière',short:'Carrefour · Villiers',town:'Villiers-en-Bière',zip:'77190',address:'Route nationale 7',format:'hyper',url:'https://www.carrefour.fr/magasin/villiers-en-biere/drive',qc:1146,basket:36863},
+ 6:{chain:0,name:'Carrefour Market Melun',short:'Market · Melun',town:'Melun',zip:'77000',address:'2 allée du Marché, ZAC du Gaillardon',format:'market',url:'https://www.carrefour.fr/magasin/market-melun',qc:9702,basket:37957},
+ 7:{chain:4,name:'Intermarché Super Vaux-le-Pénil',short:'Intermarché · Vaux',town:'Vaux-le-Pénil',zip:'77000',address:'27 route de Montereau',url:'https://www.intermarche.com/magasins/06432/vaux-le-penil-77000/infos-pratiques',qc:3270,basket:36750},
+ 8:{chain:1,name:'E.Leclerc Dammarie-lès-Lys',short:'E.Leclerc · Dammarie',town:'Dammarie-lès-Lys',zip:'77190',address:'Avenue André Ampère',url:'https://www.e.leclerc/mag/e-leclerc-dammarie-les-lys',qc:1452,basket:34712},
+ 9:{chain:3,name:'ALDI Vert-Saint-Denis',short:'ALDI · Vert-St-Denis',town:'Vert-Saint-Denis',zip:'77240',address:'49 route départementale 306',url:'https://www.aldi.fr/magasins-et-horaires-d-ouverture/vert-saint-denis/49-route-departementale-306/3435798.html'},
+ 10:{chain:2,name:'Lidl Vert-Saint-Denis',short:'Lidl · Vert-St-Denis',town:'Vert-Saint-Denis',zip:'77240',address:'80 route nationale 6',url:'https://www.lidl.fr/s/fr-FR/supermarches/vert-saint-denis/route-nationale-6-80/'},
+ 11:{chain:0,name:'Carrefour City Melun',short:'City · Melun',town:'Melun',zip:'77000',address:'Rue Claudie Haigneré',format:'city',url:'https://www.carrefour.fr/magasin/city-melun-claudie-haignere'}
+};
+const localIds=Object.keys(branches).map(Number),starter=localIds.slice(0,6);
+const stores=[...groups,...Object.values(branches).map(p=>p.name)];
+const chainOf=s=>branches[s]?.chain??s;
+const melun=b=>b.shops.some(s=>!!branches[s]);
+const townKey=s=>norm(s).replace(/\bsaint\b/g,'st').replace(/\s/g,'');
+const formatOf=(s,name)=>s!==0?'':/\bmarket\b/.test(norm(name))?'market':/\bcity\b/.test(norm(name))?'city':/\b(contact|express|proxi|montagne|bio|bon app|flash)\b/.test(norm(name))?'proximite':'hyper';
+function belongs(id,r){
+ const p=branches[id];
+ if(!p||p.chain!==r.s||r.zip!==p.zip||p.format&&p.format!==r.format)return false;
+ return townKey(r.town)===townKey(p.town)
+}
+function scoped(b,s,t){
+ if(!melun(b))return s;
+ const key=townKey(t),format=formatOf(s,t);
+ if(!key)return -1;
+ return b.shops.find(i=>{
+  const p=branches[i];
+  return p?.chain===s&&(!p.format||p.format===format)&&
+   (key.endsWith(townKey(p.town))||key.includes(townKey(p.town)+p.zip)||key.includes(p.zip+townKey(p.town)))
+ })??-1
+}
+
+
 const sections=[
- ['Fruits et légumes','Bananes:1kg|Pommes:1kg|Poires:1kg|Oranges:1kg|Citrons:500g|Clémentines:1kg|Fraises:250g|Kiwis|Raisins:500g|Ananas|Melon|Pêches:1kg|Abricots:500g|Avocats|Salade|Tomates:1kg|Tomates cerises:250g|Carottes:1kg|Pommes de terre:2kg|Courgettes:1kg|Concombre|Oignons:1kg|Ail|Échalotes:250g|Poivrons:500g|Poireaux:1kg|Champignons:250g|Brocolis:500g|Aubergines:500g|Radis|Épinards:500g|Patates douces:1kg|Endives:1kg|Chou-fleur'],
+ ['Fruits et légumes','Bananes:1kg|Pommes:1kg|Poires:1kg|Oranges:1kg|Citrons:500g|Clémentines:1kg|Fraises:250g|Kiwis|Raisins:500g|Ananas|Melon|Pêches:1kg|Abricots:500g|Mandarines:1kg|Mangues|Pomelos|Kakis|Litchis:500g|Citrons verts|Pastèque:1kg|Nectarines:1kg|Prunes:500g|Cerises:500g|Framboises:125g|Myrtilles:125g|Avocats|Salade|Tomates:1kg|Tomates cerises:250g|Carottes:1kg|Pommes de terre:2kg|Courgettes:1kg|Concombre|Oignons:1kg|Ail|Échalotes:250g|Poivrons:500g|Poireaux:1kg|Champignons:250g|Brocolis:500g|Aubergines:500g|Radis|Épinards:500g|Patates douces:1kg|Endives:1kg|Chou-fleur'],
  ['Boulangerie','Pain:400g|Baguette:250g|Pain de mie:500g|Pain complet:500g|Brioche:500g|Croissants:4p|Pains au chocolat:4p|Pain burger:4p|Tortillas:6p'],
  ['Épicerie salée','Pâtes:500g|Riz:1kg|Spaghetti:500g|Coquillettes:500g|Penne:500g|Riz basmati:1kg|Lentilles:500g|Semoule:500g|Quinoa:500g|Purée:500g|Soupe:1l|Croûtons:100g|Chapelure:250g|Bouillon cube:120g|Épices:40g|Sel:1kg|Poivre:50g|Moutarde:350g|Mayonnaise:250g|Ketchup:500g|Sauce soja:150ml|Huile:1l|Huile d’olive:1l|Huile de tournesol:1l|Vinaigre:1l|Chips:150g|Gâteaux apéro:100g|Cacahuètes:250g|Pesto:190g'],
  ['Conserves','Maïs:300g|Petits pois:400g|Haricots verts:400g|Sauce tomate:400g|Tomates pelées:400g|Thon:140g|Sardines:100g|Terrines:180g|Olives:200g|Cornichons:350g|Plats cuisinés:300g|Fruits au sirop:400g|Pois chiches:400g|Haricots rouges:400g|Lait de coco:400ml'],
@@ -32,8 +65,8 @@ const catalog=sections.flatMap(([label,rows],r)=>rows?rows.split('|').map(v=>{
  return {r,name,...amount(m[1],m[2])}
 }):[]);
 const known=new Map(catalog.map(x=>[simple(x.name),x]));
-const aliases={'volaille':'Poulet','poulet entier':'Poulet','pomme t':'Pommes de terre','pdt':'Pommes de terre','javel':'Eau de Javel','papier alu':'Papier aluminium','coton tige':'Cotons-tiges','pq':'Papier toilette','sopalin':'Essuie-tout','shampooing':'Shampoing','yaourt nature':'Yaourts nature','yahourt':'Yaourts','lait uht':'Lait','pate alimentaire':'Pâtes','eau plate':'Eau','croquette':'Croquettes chat','viande hachee':'Steaks hachés','choco':'Chocolat','lait demi ecreme uht':'Lait demi-écrémé'};
-const findProduct=n=>known.get(simple(n))||known.get(simple(aliases[simple(n)]));
+const aliases={'poireau':'Poireaux','choux fleur':'Chou-fleur','patate':'Pommes de terre','pomme terres':'Pommes de terre','laitue':'Salade','tomate cocktail':'Tomates cerises','mache salade':'Salade','bananne':'Bananes','tomate grappe':'Tomates','kiwi vert':'Kiwis','banane vrac':'Bananes','pomme vrac':'Pommes','courgette vrac':'Courgettes','volaille':'Poulet','poulet entier':'Poulet','pomme t':'Pommes de terre','pdt':'Pommes de terre','javel':'Eau de Javel','papier alu':'Papier aluminium','coton tige':'Cotons-tiges','pq':'Papier toilette','sopalin':'Essuie-tout','shampooing':'Shampoing','yaourt nature':'Yaourts nature','yahourt':'Yaourts','lait uht':'Lait','pate alimentaire':'Pâtes','eau plate':'Eau','croquette':'Croquettes chat','viande hachee':'Steaks hachés','choco':'Chocolat','lait demi ecreme uht':'Lait demi-écrémé'};
+const findProduct=n=>known.get(simple(n))||(Object.hasOwn(aliases,simple(n))?known.get(simple(aliases[simple(n)])):undefined);
 function suggest(name){
  const found=findProduct(name);if(found)return found;
  const s=' '+simple(name)+' ';
@@ -45,6 +78,7 @@ const productKey=x=>[simple(x.name),x.q,x.u].join('|');
 function parseLine(text){
  let s=text.trim().replace(/^[-•☐✓]+\s*/,'').replace(/×/g,'x').replace(/\s+/g,' '),n=1,measure;
  if(!s)return null;
+ s=s.replace(/\b(kilos?|kilogrammes?)\b/gi,'kg').replace(/\bgrammes?\b/gi,'g').replace(/\b(litres?)\b/gi,'l').replace(/\b(\d+)\s*(kgs?|g)\s*d[e’']\s*/gi,'$1 $2 ').replace(/^(?:un |une )?(?:filet|barquette|sachet|botte) (?:de |d[’'])/i,'');
  const multi=s.match(/^(\d{1,2})\s*x\s*(?=[a-zÀ-û0-9])/i)||s.match(/\s+x\s*(\d{1,2})$/i);
  if(multi){n=+multi[1];s=s.replace(multi[0],'').trim()}
  const m=s.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l|pièces?|pcs?)\b/i);
@@ -57,9 +91,15 @@ function parseLine(text){
 }
 let initialZip='';
 const defaults=()=>({list:[],saved:[],favorites:[],prices:[],shops:[0,1,2,3,4],zip:initialZip,local:false,days:180,cost:0,min:200,trip:null,selected:{}});
-const get=()=>({...defaults(),...db.shopping});
+function get(){
+ const b={...defaults(),...db.shopping};
+ if(!b.area&&(b.zip==='77000'||!b.zip&&!Object.keys(b.selected).length)&&!melun(b)){
+  b.area='melun';b.zip='77000';b.shops=starter.slice();b.trip=null
+ }
+ return b
+}
 const int=(n,max,min=0)=>Number.isInteger(n)&&n>=min&&n<=max;
-const isStore=i=>int(i,4);
+const isStore=i=>int(i,stores.length-1);
 const isText=(v,n)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;
 function valid(b){
  if(b===undefined)return true;
@@ -67,13 +107,13 @@ function valid(b){
  const items=a=>Array.isArray(a)&&a.length<=350&&a.every(check)&&new Set(a.map(x=>x.id)).size===a.length;
  const favorites=b?.favorites;
  if(favorites!==undefined&&(!Array.isArray(favorites)||favorites.length>350||!favorites.every(x=>x&&isText(x.name,100)&&int(x.q,100000,1)&&['p','g','ml'].includes(x.u)&&int(x.r,sections.length-1))||new Set(favorites.map(productKey)).size!==favorites.length))return false;
- return !!b&&items(b.list)&&items(b.saved)&&Array.isArray(b.prices)&&b.prices.length<=5000&&b.prices.every(p=>p&&isText(p.key,130)&&isStore(p.s)&&validDay(p.date)&&int(p.c,999999,1))&&Array.isArray(b.shops)&&b.shops.length>0&&b.shops.every(isStore)&&new Set(b.shops).size===b.shops.length&&typeof b.zip==='string'&&/^(\d{5})?$/.test(b.zip)&&typeof b.local==='boolean'&&[30,90,180,365].includes(b.days)&&int(b.cost,99999)&&int(b.min,99999)&&b.selected&&typeof b.selected==='object'&&!Array.isArray(b.selected)&&Object.entries(b.selected).every(([i,v])=>isStore(+i)&&int(v,99999999,1))&&(!b.trip||Array.isArray(b.trip)&&b.trip.length===b.list.length&&b.trip.every(i=>i===-1||isStore(i)))
+ return !!b&&(b.area===undefined||['melun','other'].includes(b.area))&&items(b.list)&&items(b.saved)&&Array.isArray(b.prices)&&b.prices.length<=5000&&b.prices.every(p=>p&&isText(p.key,130)&&isStore(p.s)&&validDay(p.date)&&int(p.c,999999,1))&&Array.isArray(b.shops)&&b.shops.length>0&&b.shops.every(isStore)&&new Set(b.shops).size===b.shops.length&&typeof b.zip==='string'&&/^(\d{5})?$/.test(b.zip)&&typeof b.local==='boolean'&&[30,90,180,365].includes(b.days)&&int(b.cost,99999)&&int(b.min,99999)&&b.selected&&typeof b.selected==='object'&&!Array.isArray(b.selected)&&Object.entries(b.selected).every(([i,v])=>isStore(+i)&&int(v,99999999,1))&&(!b.trip||Array.isArray(b.trip)&&b.trip.length===b.list.length&&b.trip.every(i=>i===-1||isStore(i)))
 }
 
 
 let feed=null,loading=null,records=[],stamp='',message='',busy=false,activeWorker=null,revision=0;
 let page=0,aisle=-1,filterStore=-2,focusAisle=-1,showDone=true,cache=null;
-const publicCache='afdm-prices-fr-1-'+new URL('.',document.baseURI).pathname;
+const publicCache='afdm-prices-fr-2-'+new URL('.',document.baseURI).pathname;
 const cacheURL=new URL('prix-fr.json',document.baseURI).href;
 function formatIn(str){
  const v=String(str||'').replace(/,/g,'.').toLowerCase();
@@ -82,7 +122,7 @@ function formatIn(str){
  return null
 }
 function rec(row,places){
- const [id,name,brand,pack,amount,unit,code,date,price,ref,bulk,flags]=row,l=places[id];if(!l||!isStore(l[0])||!isText(name,110)||!int(price,50000,5)||!validDay(date)||!Number.isInteger(ref))return;
+ const [id,name,brand,pack,amount,unit,code,date,price,ref,bulk,flags]=row,l=places[id];if(!l||!int(l[0],4,-1)||!isText(name,110)||!int(price,50000,5)||!validDay(date)||!Number.isInteger(ref))return;
  let q=amount,u=unit;const alt=formatIn(pack)||formatIn(name);
  if(alt&&(!u||alt.u===u&&alt.q>q&&/[x×]/i.test(pack))){q=alt.q;u=alt.u}
  const n=simple(name),e=n.match(/^(?:(\d{1,2}) )?oeuf\b/);
@@ -92,7 +132,7 @@ function rec(row,places){
   if(units){u='p';q=units}
  }
  if(!q||!u||!int(q,100000,1)||!['ml','p','g'].includes(u))return;
- return {s:l[0],storeId:id,zip:l[2],place:[l[1],l[3],l[2]].filter(Boolean).join(' · '),name,brand,q,u,code,date,price,ref,flags,bulk:!!bulk,n,words:simple(name+' '+brand)}
+ return {s:l[0],storeId:id,format:formatOf(l[0],l[1]),town:l[3],zip:l[2],place:[l[1],l[3],l[2]].filter(Boolean).join(' · '),name,brand,q,u,code,date,price,ref,flags,bulk:!!bulk,n,words:simple(name+' '+brand)}
 }
 function useData(data){
  if(!data||!Array.isArray(data.rows)||!data.locations||!validDay(data.date)||data.rows.length<500)throw Error('Catalogue invalide');
@@ -172,11 +212,11 @@ const shopIndex=s=>{
  const t=simple(s).replace(/\s/g,'');
  return ['carrefour','leclerc','lidl','aldi','intermarche'].findIndex(k=>t.startsWith(k)||t.startsWith('e'+k)||k==='intermarche'&&t.startsWith('intermarch'))
 };
-function tickets(data,from){
+function tickets(data,from,b){
  const out=[];
  for(const t of data.tx){
   if(t.kind!==0||t.date<from||t.date>today())continue;
-  const s=shopIndex(t.name);if(s<0)continue;
+  const s=scoped(b,shopIndex(t.name),t.name);if(s<0)continue;
   for(const item of t.items){
    if(item.amount<=0)continue;
    const size=formatIn(item.name);
@@ -219,6 +259,26 @@ function matcher(x){
  if(/^\d{8,14}$/.test(key))return r=>r.code===key;
  return r=>{
   const n=r.n;if(!n)return false;
+  if(key==='lait'&&(/\b(cica|reparation|solaire|main|visage|nettoyant|creme|hydratant|huile|bebe|maternel|toilette|peau|karite|tonique|epilation|doux|corps|apre|eclaircissant)\b/.test(n)||r.u==='ml'&&r.price*1000/r.q>550))return false;
+  if(x.r===6&&!(r.flags&8)&&!/\b(bebe|moi|infantile|age|nourrisson)\b/.test(n))return false;
+  if(x.r===8&&/\b(nettoyant|sol|menager|surface|textile)\b/.test(n))return false;
+  if(x.r===15&&!(r.flags&4)&&!/\b(surgele|glace|glacee)\b/.test(n))return false;
+  if(key==='coca cola'&&/\b(zero|san sucre|sugar free|light)\b/.test(n))return false;
+  if(key==='cereale'&&/\b(mediterraneenne|cuisine|graine|quinoa|sarrasin|couscou|epice|legume)\b/.test(n))return false;
+  if(key==='jambon'&&/\b(auvergne|bayonne|parme|serrano|sec|foret noire|iberique|aoste)\b/.test(n))return false;
+  if(key==='saumon'&&/\b(naturel|boite|citron|cuit|conserve|olive)\b/.test(n))return false;
+  if((x.r===13||x.r===14)&&/\b(veggie|vegan|vegetal|vegetarien)\b/.test(n))return false;
+  if(x.r===0){
+   if(!r.bulk&&/\b(sojasun|bonne maman|georgelin|lindt|andros|naturgie|vache|aquibio|tante lea)\b/.test(r.words)||r.u==='ml'||/\b(mirabelle|ssa|noisette|morceau|morceaux|passion|delicate|intense|vanille|blond|cereale|rapee|rape|rapees|rapes|saladee|provencale|fine herbe|herbe|rondelle|parmigiana|bolognaise|bouchee|paysan|parfume|deshydrate|guacamole|poche|ecrase|bocal|barbecue|rotie|filet sauce|bruschetta|tartinade|yaourt|puree|mousse|compote|confiture|poudre|soupe|seche|sechee|sec|jus|nectar|sirop|boisson|bonbon|sorbet|conserve|confit|grille|marinade|marine|huile|frit|frite|cuit|cuite|vapeur|sucre|chips|gout|saveur|arome|concentre|sauce|gratin|poelee|farci|farcie|surgele|surgel[e]e|tarte|pate|smoothie|coulis|semoule|gateau|roti|vinaigre|bocal|saumure|tortilla|veloute|pizza|salade composee|sandwich|sandwiche|quiche|boite|dessert lacte|chocolat|sandwich|croquant|pesto|candy|chutney|gomme|lyophilise|epice|confiserie|gele[e]|biscuit|croquette|poulet|chevre|canard|basilic|mozzarella|jambon|lardon|surimi|salade cesar|salade fruit|salade riz|salade pate|salade thon|salade pomme|prepare|melange|rillette|chutney|charcuterie|sardine|sachet infusion|the|infusion)\b/.test(n))return false;
+   if(key==='raisin'&&/golden|blond|corinthe|sultanine|sultana/.test(n))return false;
+   if(key==='pomme'&&/\bterre\b/.test(n)||key==='tomate'&&/\b(cerise|cocktail)\b/.test(n)||key==='citron'&&/\bvert\b/.test(n)||key==='raisin'&&/\b(sec|sultanine|moelleux)\b/.test(n))return false;
+   if(key==='salade'&&!/^(salade( verte| iceberg| batavia| laitue| feuille chene| romaine|$)|laitue|batavia|feuille chene)( |$)/.test(n))return false;
+   if(key==='salade'&&!r.bulk&&r.u==='g')return false;
+   if(key==='ail'&&/noir|epluche|semoule|sauce|persil|gousse/.test(n))return false;
+   if(key==='tomate cerise'&&/^tomate .*cerise\b/.test(n))return true;
+   if(key==='poireaux'&&/^poireau\b/.test(n))return true;
+   if(key==='chou fleur'&&/^choux fleur\b/.test(n))return true;
+  }
   if((x.r===13||x.r===14||x.r===0)&&(r.flags&1)||x.r===0&&(r.flags&4)||x.r!==6&&(r.flags&8)||x.r!==10&&(r.flags&2))return false;
   if((x.r===13||x.r===14)&&/^(boeuf|veau|porc|dinde|poulet)$/.test(key)&&!/^(boeuf|veau|porc|dinde|poulet)( |$)(fermier|blanc fermier|entier|pret a cuire|jaune fermier|deco[u]pe|a griller|sous vide|plein air|label rouge|origine|bio|filet|francai|eleve|categorie|roti entier|p[a]c|hach[e]|[0-9]|$)/.test(n))return false;
   if(x.r!==10&&/\b(chat|chaton|chien|chiot|feline|canin|felin|animaux)\b/.test(n))return false;
@@ -233,6 +293,9 @@ function matcher(x){
   if(key==='jambon'&&/^(des|allumettes|chiffonnade|mousse|terrine|rillettes|brisures|talon|lamelles) |emmental|croque/.test(norm(r.name)))return false;
   if(key==='eau'&&/\b(quezac|salvetat|perrier|badoit|s pellegrino|san pellegrino|rozana|vichy|st yorre|bulle|gazeuse|petillante|sparkling)\b/.test(r.words))return false;
   if(n===key)return true;
+  if(x.r===0&&key==='salade'&&/^(laitue|batavia|feuille chene)/.test(n))return true;
+  if(x.r===0&&key==='citron vert'&&/^lime\b/.test(n))return true;
+  if(custom&&x.r===0&&tokens.length>1&&tokens.every(t=>r.words.split(' ').includes(t)))return true;
   if(test)return test.test(n);
   if(custom)return tokens.every(t=>(' '+r.words+' ').includes(' '+t+' '))&&(reg?reg.test(n):n.startsWith(tokens[0]+' ')||tokens[0]===n||simple(r.brand).split(' ').includes(tokens[0]));
   if(!n.startsWith(key+' ')&&!((reg||key==='yaourt nature')&&tokens.length>1&&n.startsWith(tokens[0]+' ')&&tokens.every(t=>n.split(' ').includes(t))))return false;
@@ -241,64 +304,169 @@ function matcher(x){
   return true
  }
 }
-function offer(x,r){
- if(x.u!==r.u||!(r.q>0))return;
- const need=x.q*x.n,loose=r.bulk&&r.u==='g',packs=loose?need/r.q:Math.ceil(need/r.q);
- if(!loose&&(packs*r.q>need*1.5||packs>Math.max(x.u==='p'?24:x.u==='ml'?12:4,x.n)))return;
+const carrefourWeb=[["Bananes Cavendish",179,"g*","https://www.carrefour.fr/p/bananes-cavendish-vrac-3276552310479"],["Pommes Golden",269,"g*","https://www.carrefour.fr/p/pommes-golden-delicious-vrac-3000000091326"],["Poires Conférence",369,"g*","https://www.carrefour.fr/p/poire-conference-filiere-qualite-carrefour-3276552250683"],["Oranges à dessert",229,"g*","https://www.carrefour.fr/p/orange-a-dessert-vrac-3000000034071"],["Oranges à dessert",350,"2000","https://www.carrefour.fr/p/oranges-a-dessert-3276555395329"],["Citrons jaunes",59,"p","https://www.carrefour.fr/p/citron-jaune-3000001032670"],["Citrons bio",229,"500","https://www.carrefour.fr/p/citrons-bio-3270190010272"],["Clémentines",299,"g*","https://www.carrefour.fr/p/clementines-vrac-3000000032862"],["Kiwis Hayward",59,"p","https://www.carrefour.fr/p/kiwi-hayward-3276552308414"],["Kiwis jaunes",99,"p","https://www.carrefour.fr/p/kiwi-jaune-3276552308865"],["Raisins Aledo",449,"g*","https://www.carrefour.fr/p/raisin-aledo-vrac-3276558517971"],["Ananas Extra Sweet",199,"p","https://www.carrefour.fr/p/ananas-extra-sweet-3000001033257"],["Melon vert",359,"p","https://www.carrefour.fr/p/melon-vert-3000001033790"],["Pêches plates bio",449,"g*","https://www.carrefour.fr/p/peche-plate-vrac-bio-3276552357023"],["Abricots",305,"1000","https://www.carrefour.fr/p/abricots-petit-prix-3276550258308"],["Avocat",129,"p","https://www.carrefour.fr/p/avocat-3000001037576"],["Tomates grappes",469,"g*","https://www.carrefour.fr/p/tomates-rondes-en-grappe-vrac-3276552413026"],["Tomates cerises",99,"250","https://www.carrefour.fr/p/tomates-cerises-allongees-simpl-3276558775128"],["Carottes",139,"g*","https://www.carrefour.fr/p/carottes-vrac-filiere-qualite-carrefour-3276558384832"],["Pommes de terre",249,"2000","https://www.carrefour.fr/p/pommes-de-terre-four-puree-potage-agroecologie-filiere-qualite-carrefour-3523680445628"],["Courgettes",269,"g*","https://www.carrefour.fr/p/courgette-vrac-3000000038857"],["Concombre",129,"p","https://www.carrefour.fr/p/concombre-3000001038733"],["Oignons jaunes bio",299,"1000","https://www.carrefour.fr/p/oignons-jaunes-bio-3270190214946"],["Poivrons rouges",329,"500","https://www.carrefour.fr/p/poivrons-rouges-vrac-3000000039281"],["Poireaux",289,"g*","https://www.carrefour.fr/p/poireaux-vrac-3000000026649"],["Champignons blancs",99,"200","https://www.carrefour.fr/p/champignons-blancs-3523680457805"],["Brocoli",119,"p","https://www.carrefour.fr/p/brocoli-3523680490222"],["Aubergines",139,"500","https://www.carrefour.fr/p/aubergines-simpl-3523680490574"],["Radis rouges en botte",116,"p","https://www.carrefour.fr/p/radis-rouges-3000001040125"],["Patates douces",229,"g*","https://www.carrefour.fr/p/patates-douces-vrac-3000000041376"],["Endives",249,"1000","https://www.carrefour.fr/p/endives-3276556234245"],["Chou-fleur",269,"p","https://www.carrefour.fr/p/chou-fleur-3000001038436"],["Mangue",179,"p","https://www.carrefour.fr/p/mangue-3000001036159"],["Pomelo rouge",89,"p","https://www.carrefour.fr/p/pomelo-rouge-3000001035008"],["Kaki",89,"p","https://www.carrefour.fr/p/kaki-3000001023197"],["Litchis",249,"500","https://www.carrefour.fr/p/litchis-vrac-3276554645425"],["Citrons verts",79,"p","https://www.carrefour.fr/p/lime-3276552310721"],["Fraises rondes",250,"250","https://www.carrefour.fr/p/fraises-rondes-3276554567949?t=1882"],["Épinards",279,"400","https://www.carrefour.fr/p/epinards-3276558399973"]];
+const aldiWeb=[["Bananes bio",149,"g*","https://www.aldi.fr/fiches-produits/banane-bio-certifiee-fairtrade-8443.html"],["Endives jeunes pousses",199,"6p","https://www.aldi.fr/fiches-produits/jeunes-pousses-dendives-5169.html"],["Mandarines",399,"2300","https://www.aldi.fr/fiches-produits/mandarines-5024281.html"],["Oranges",229,"2000","https://www.aldi.fr/fiches-produits/oranges-6109.html"],["Pommes de terre",249,"2500","https://www.aldi.fr/fiches-produits/pommes-de-terre-de-consommation-a-chair-ferme-1304.html"],["Poireaux",189,"1000","https://www.aldi.fr/fiches-produits/poireaux-6126.html"],["Pomelo",59,"p","https://www.aldi.fr/fiches-produits/pomelo-6140.html"],["Tomates cerises",179,"500","https://www.aldi.fr/fiches-produits/tomates-cerises-9826.html"],["Oignons rosés",149,"1000","https://www.aldi.fr/fiches-produits/oignon-rose-9746.html"],["Pommes",179,"1000","https://www.aldi.fr/fiches-produits/pommes-6103.html"]];
+const national={"3760341070465":["Riz basmati Taureau Ailé","500",{"8":211,"5":232,"6":234,"7":216,"9":214}],"5410673008053":["Riz long Ben’s Original","1000",{"8":280,"5":295,"6":297,"7":278,"10":287}],"3228021170039":["Camembert Président","250",{"8":175,"5":191,"6":195,"7":185,"9":180}],"3228023230090":["Comté Président","200",{"8":354,"5":370,"6":371,"7":360,"10":353,"9":354}],"3228023170068":["Coulommiers Président","350",{"8":271,"5":285,"6":287,"7":275,"9":272}],"3168930167983":["Chips Lay’s","155",{"8":121,"5":138,"6":136,"7":122,"9":123}],"3168930171683":["Chips Lay’s","250",{"8":188,"5":213,"6":226,"7":214,"10":191}],"3168930168041":["Chips Lay’s","295",{"8":209,"7":219,"10":208}],"3274080005003":["Eau de source Cristaline","1500ml",{"8":19,"7":19,"10":20}],"3057640257773":["Eau minérale Volvic","1500ml",{"8":51,"7":53,"10":53,"9":53}],"3057640257858":["Eau minérale Volvic","9000ml",{"8":313,"5":328,"6":330,"7":322,"9":318}],"7613036249928":["Eau minérale Vittel","1500ml",{"8":46,"7":49,"10":48}],"3252210490110":["Lait demi-écrémé Lactel","6000ml",{"8":770,"5":770,"6":759,"7":762}],"5449000131836":["Coca-Cola zéro","500ml",{"8":100,"5":123,"6":130,"7":103,"10":125,"9":127}],"7613032779566":["Céréales Chocapic Nestlé","1000",{"8":552,"5":592,"6":600,"10":569,"9":593}],"8000300312102":["Chocolat au lait Crunch","200",{"8":255,"5":299,"6":299,"7":270,"10":249}],"8711000892114":["Café moulu Grand’Mère","1000",{"8":1190,"7":1257,"10":1185}],"8000070000698":["Café moulu Carte Noire","250",{"8":940,"5":989,"6":983,"7":959}],"3038359913266":["Coquillettes Panzani","500",{"8":138,"5":136,"6":159,"7":153}],"8076800195057":["Spaghetti Barilla","500",{"8":92,"5":98,"6":101,"7":93}],"3174660000896":["Sucre en poudre Béghin Say","1000",{"8":177,"5":174,"6":184,"7":181}],"3178050000749":["Huile d’olive Puget","1000ml",{"8":1122,"5":1160,"6":1168,"7":1145}],"3155250367049":["Beurre demi-sel Président","250",{"8":279,"5":286,"6":281,"7":282}],"3155250367063":["Beurre doux Président","250",{"8":345,"5":360,"6":359,"7":361}],"3068110703232":["Farine de blé Francine","1000",{"8":166,"5":174,"6":175,"7":169}],"3017620425035":["Pâte à tartiner Nutella","1000",{"8":744,"5":742,"6":749,"7":738}],"8000500310427":["Biscuits Nutella","304",{"8":314,"5":328,"6":336,"7":298,"10":299,"9":318}],"7622210601988":["Biscuits Granola","200",{"8":142,"5":155,"6":155,"7":143,"9":144}],"7622210602015":["Biscuits Granola","400",{"8":269,"5":300,"6":305,"7":279,"10":271}],"3256549999405":["Briochettes Pitch","300",{"8":175,"5":192,"6":198,"7":175,"9":179}],"3073781192339":["Fromage La Vache qui rit","384",{"8":376,"5":389,"6":393,"7":379,"9":373}],"3329770077003":["Skyr nature Yoplait","850",{"8":301,"5":312,"6":323,"7":310,"9":303}]};
+carrefourWeb.push(...[["Myrtilles",299,"125","https://www.carrefour.fr/p/myrtilles-3276558754888"],["Framboises",299,"125","https://www.carrefour.fr/p/framboises-3276550243953"],["Prunes rouges",209,"500","https://www.carrefour.fr/p/prunes-rouges-vrac-3000000035672"],["Épinards vrac",499,"g*","https://www.carrefour.fr/p/epinard-vrac-3000000030769"],["Ail blanc",369,"3p","https://www.carrefour.fr/p/ail-blanc-ferme-des-arches-3276554577290"],["Échalotes",99,"250","https://www.carrefour.fr/p/echalote-simpl-3523680521803"],["Nectarines jaunes",399,"g*","https://www.carrefour.fr/p/nectarines-chair-jaune-vrac-3000000033975"],["Pastèque",299,"1000","https://www.carrefour.fr/p/pasteque-en-tranche-3455170524493"],["Cerises",499,"500","https://www.carrefour.fr/p/cerises-3276550270379"]]);
+carrefourWeb.push(['Brocoli vrac',329,'g*','https://www.carrefour.fr/p/brocoli-vrac-3276555766921'],['Abricots moyens',599,'g*','https://www.carrefour.fr/p/abricots-moyens-vrac-3276552267216?t=28465']);
+const privateLabel=[["Spaghetti","500",8,"3564700009796",69],["Spaghetti","500",5,"3560070328970",70],["Spaghetti","500",6,"3560070328970",74],["Spaghetti","500",7,"3250390000372",69],["Coquillettes","500",8,"3564700009802",75],["Coquillettes","500",5,"3560070328857",75],["Coquillettes","500",6,"3560070328857",78],["Coquillettes","500",7,"3250390000327",75],["Riz long étuvé","1000",8,"3564700010167",185],["Riz long étuvé","1000",5,"3560070316335",193],["Riz long étuvé","1000",6,"3560070316335",190],["Riz long étuvé","1000",7,"3250390109204",185],["Riz basmati","500",8,"3564700010204",135],["Riz basmati","500",5,"3560070837052",141],["Riz basmati","500",6,"3560070837052",139],["Riz basmati","500",7,"3250390257219",135],["Pains au chocolat","8p",8,"3564700019276",189],["Pains au chocolat","8p",5,"3560070711994",188],["Pains au chocolat","8p",6,"3560070711994",189],["Pains au chocolat","8p",7,"3250393455001",191],["Pâte à tartiner","400",8,"3564700022160",183],["Pâte à tartiner","400",5,"3560071483234",204],["Pâte à tartiner","400",6,"3560071483234",213],["Pâte à tartiner","400",7,"3250390114161",211],["Pain burger","4p",8,"3564700637647",86],["Pain burger","4p",5,"3560071269661",97],["Pain burger","4p",6,"3560071269661",97],["Pain burger","4p",7,"3250391948918",87],["Croquettes chat stérilisé","2000",8,"3564700695692",329],["Croquettes chat stérilisé","2000",5,"3560071001520",345],["Croquettes chat stérilisé","2000",5,"3560071567545",329],["Croquettes chat stérilisé","2000",6,"3560071001520",344],["Dosettes café souples","36p",8,"3564700702093",377],["Dosettes café souples","36p",5,"3245414249950",380],["Dosettes café souples","36p",6,"3245414249950",383],["Dosettes café souples","36p",7,"3250391122486",378],["Croissants","8p",8,"3564700849156",160],["Croissants","8p",5,"3560071261726",174],["Croissants","8p",6,"3560071261726",177],["Croissants","8p",7,"3250392437473",174],["Film étirable 30 m","p",8,"3564700001776",120],["Film étirable 30 m","p",5,"3616474341838",139],["Film étirable 30 m","p",6,"3616474341838",139],["Film étirable 30 m","p",7,"3250390008460",120],["Sacs poubelle 30 L","20p",8,"3564700001899",265],["Sacs poubelle 30 L","20p",5,"3616479277651",274],["Sacs poubelle 30 L","20p",6,"3616479277651",270],["Sacs poubelle 30 L","20p",7,"3250393459849",265],["Éponges grattantes","3p",8,"3564700014974",89],["Éponges grattantes","3p",5,"3270190118817",99],["Éponges grattantes","3p",6,"3270190118817",99],["Éponges grattantes","3p",7,"3250390649793",89],["Lingettes multi-surfaces","50p",8,"3564700125694",124],["Gel WC","750ml",8,"3564700127278",68],["Gel WC","750ml",7,"3250390544555",70],["Mouchoirs","110p",8,"3564700339398",133],["Mouchoirs","110p",7,"3250391675517",132],["Papier toilette 2 plis","6p",8,"3564700346099",249],["Spray vitres","750ml",8,"3564700422892",132],["Spray vitres","750ml",5,"3560070241293",137],["Spray vitres","750ml",6,"3560070241293",128],["Spray vitres","750ml",7,"3250391220571",130],["Anticalcaire spray","750ml",8,"3564700501108",89],["Anticalcaire spray","750ml",7,"3250391671885",96],["Papier aluminium 30 m","p",8,"3564700534557",285],["Papier aluminium 30 m","p",5,"3616473966780",334],["Papier aluminium 30 m","p",6,"3616473966780",325],["Papier aluminium 30 m","p",7,"3250390232162",284],["Coton ovale","70p",8,"3564700632567",153],["Papier cuisson 15 m","p",8,"3564700732533",179],["Papier cuisson 15 m","p",5,"3616474703582",179],["Papier cuisson 15 m","p",6,"3616474703582",183],["Cotons-tiges","200p",8,"3564700855669",86],["Cotons-tiges","200p",5,"3560070656592",112],["Cotons-tiges","200p",6,"3560070656592",112],["Cotons-tiges","200p",7,"3250391812738",89],["Filtres à café n° 4","80p",8,"3564706580336",135],["Filtres à café n° 4","80p",5,"3390509964864",150],["Filtres à café n° 4","80p",6,"3390509964864",147],["Filtres à café n° 4","80p",7,"3250399883174",135],["Lingettes bébé","60p",8,"3564706593299",138],["Lait demi-écrémé","6000ml",8,"3564700005644",631],["Lait demi-écrémé","6000ml",5,"3560071080914",643],["Lait demi-écrémé","6000ml",5,"3560071013264",637],["Lait demi-écrémé","6000ml",5,"3560071013301",635],["Lait demi-écrémé","6000ml",5,"3560071013479",635],["Lait demi-écrémé","6000ml",6,"3560071013479",639],["Lait demi-écrémé","6000ml",6,"3560071080914",639],["Lait demi-écrémé","6000ml",6,"3560071013301",638],["Lait demi-écrémé","6000ml",6,"3560071013264",637],["Lait demi-écrémé","6000ml",6,"3560071013349",637],["Lait demi-écrémé","6000ml",7,"3250390012054",635],["Surimi","200",8,"3564700012321",138],["Surimi","200",5,"3245412520549",148],["Surimi","200",6,"3245412520549",144],["Surimi","200",7,"3250390949329",138],["Beurre doux","250",8,"3564700014493",235],["Beurre doux","250",5,"3560071417963",239],["Yaourt nature","500",8,"3564700047453",65],["Yaourt nature","500",5,"3560071016944",65],["Yaourt nature","500",6,"3560071016944",65],["Yaourt nature","500",7,"3250390012429",65],["Œufs plein air","6p",8,"3564700814581",152],["Œufs plein air","6p",5,"3270190205678",169],["Œufs plein air","6p",6,"3270190205678",168],["Œufs plein air","6p",7,"3250390168218",161],["Lardons nature","200",8,"3661112056124",169],["Lardons nature","200",5,"3560071094973",172],["Lardons nature","200",6,"3560071094973",174],["Lardons nature","200",7,"3250390171935",173],["Steaks hachés 15 %","250",8,"3661112092061",421],["Steaks hachés 15 %","250",5,"3245416101263",476],["Steaks hachés 15 %","250",5,"3245415074025",404],["Steaks hachés 15 %","250",6,"3245416101263",481],["Bœuf haché","500",8,"3661112092122",734]];
+const webGuides=new Map([["Tortillas",["Wraps de blé",195,"6p","https://www.carrefour.fr/p/wraps-de-ble-carrefour-sensation-3560070386352"]],["Gâteaux apéro",["Biscuits apéritifs salés",79,"75","https://www.carrefour.fr/p/biscuits-aperitifs-souffle-sale-carrefour-classic-3245411167394"]],["Fruits au sirop",["Cocktail exotique au sirop",219,"340","https://www.carrefour.fr/p/fruits-au-sirop-cocktail-exotique-carrefour-classic-3560070830961"]],["Lait bébé",["Lait de croissance bio 3ᵉ âge",1099,"800","https://www.carrefour.fr/p/lait-bebe-en-poudre-croissance-3eme-age-de-10-mois-a-3-ans-carrefour-baby-bio-3560071550318"]],["Biscuits bébé",["Boudoirs bébé Blédina",189,"120","https://www.carrefour.fr/p/biscuits-bebe-des-10-mois-saveur-boudoir-bledina-3041090010866"]],["Petits pots",["Jardinière et bœuf, deux petits pots",191,"400","https://www.carrefour.fr/p/plat-bebe-des-6-mois-jardiniere-de-legumes-boeuf-bledina-3041091678270"]],["Compotes bébé",["Compote bébé pomme et banane",152,"400","https://www.carrefour.fr/p/compote-bebe-pommes-bananes-sans-sucres-ajoutes-naturnes-3701669200608"]],["Couches",["Couches taille 4",845,"28p","https://www.carrefour.fr/p/couches-bebe-taille-4-7-18kg-pure-carrefour-baby-3560071173371"]],["Liniment",["Liniment oléo-calcaire",449,"500ml","https://www.carrefour.fr/p/liniment-oleo-calcaire-et-sans-parfum-ajoute-carrefour-3560071348120"]],["Brosse à dents",["Brosse souple",179,"p","https://www.carrefour.fr/p/brosse-a-dents-souple-white-expert-carrefour-soft-3560071554729"]],["Coton",["Coton hydrophile",255,"200","https://www.carrefour.fr/p/cotons-hydrophiles-carrefour-soft-3560070138296"]],["Démêlant",["Démêlant en spray",285,"200ml","https://www.carrefour.fr/p/spray-demelant-aux-extraits-d-orange-et-feuilles-de-romarin-purifiant-et-sans-rincage-carrefour-soft-3560070928132"]],["Gel coiffant",["Gel coiffant",109,"150ml","https://www.carrefour.fr/p/gel-coiffant-effet-mouille-carrefour-soft-3560070885435"]],["Rasoirs",["Rasoirs jetables",459,"8p","https://www.carrefour.fr/p/rasoirs-jetables-3-lames-carrefour-men-3560071227210"]],["Lames de rasoir",["Lames Perfect 5",595,"4p","https://www.carrefour.fr/p/lames-de-rasoir-pour-homme-perfect-5-peau-sensible-carrefour-men-3560071169794"]],["Mousse à raser",["Mousse à raser Nivea",305,"200ml","https://www.carrefour.fr/p/mousse-a-raser-sensitive-peaux-sensibles-nivea-men-4005808222704"]],["Crème hydratante",["Crème hydratante Nivea",205,"100ml","https://www.carrefour.fr/p/creme-hydratante-multi-usage-peaux-seches-nivea-0000040063690"]],["Démaquillant",["Lait démaquillant Nivea",429,"200ml","https://www.carrefour.fr/p/lait-demaquillant-peaux-seches-et-sensibles-nivea-4005900572912"]],["Dissolvant",["Dissolvant sans acétone",239,"125ml","https://www.carrefour.fr/p/dissolvant-douceur-sans-acetone-diadermine-3178041321792"]],["Tampons",["Tampons bio avec applicateur",439,"16p","https://www.carrefour.fr/p/tampons-avec-applicateur-100-coton-biologique-sans-blanchiment-au-chlore-et-teste-gynecologiquement--3560071402853"]],["Serviettes hygiéniques",["Serviettes hygiéniques",149,"14p","https://www.carrefour.fr/p/serviettes-hygieniques-ultra-minces-et-avec-ailettes-carrefour-soft-3270190191070"]],["Cire dépilatoire",["Pot de cire et bandes",429,"p","https://www.carrefour.fr/p/cire-depilatoire-orientale-corps-tous-types-de-peaux-carrefour-soft-3560071403270"]],["Alcool à 90°",["Alcool modifié",195,"100ml","https://www.carrefour.fr/p/alcool-modifie-90-vol-carrefour-soft-3560071589356"]],["Produit lentilles",["Solution pour lentilles souples",669,"360ml","https://www.carrefour.fr/p/solution-nettoyante-lentilles-souples-carrefour-soft-3560071526283"]],["Sérum physiologique",["Sérum physiologique, 40 unidoses",290,"200ml","https://www.carrefour.fr/p/serum-physiologique-sterile-physiodose-3518646266638"]],["Produit sol",["Nettoyant sol Mr Propre",310,"1000ml","https://www.carrefour.fr/p/nettoyant-menager-sol-multi-usage-fleurs-de-pommier-mr-propre-8700216624787"]],["Tablettes lave-vaisselle",["Tablettes lave-vaisselle",375,"30p","https://www.carrefour.fr/p/tablettes-lave-vaisselle-carrefour-3560071568818"]],["Sel lave-vaisselle",["Sel régénérant Sun",109,"1000","https://www.carrefour.fr/p/sel-regenerant-standard-sun-3011610056377"]],["Cirage",["Cirage éponge noir",295,"p","https://www.carrefour.fr/p/cirage-eponge-noir-express-baranne-3760360761979"]],["Engrais",["Engrais en granulés, tarif hors remise",2419,"1000","https://www.carrefour.fr/p/engrais-bio-organomineral-star-jardin-mini-granules-1-kg-npk-7-7-7-3760059703242"]],["Insecticide",["Aérosol insecticide",229,"400ml","https://www.carrefour.fr/p/insecticide-spray-anti-volants-expert-carrefour-expert-3560070498437"]],["Croquettes chien",["Croquettes pour chien Fido",659,"3000","https://www.carrefour.fr/p/croquettes-pour-chien-adulte-grand-boeuf-legumes-fido-7613287012340"]],["Pâtée chat",["Terrine pour chat",99,"400","https://www.carrefour.fr/p/patee-pour-chat-adulte-en-terrine-poulet-vitalive-carrefour-companino-3560070015764"]],["Pâtée chien",["Pâtée pour chien, 4 boîtes",345,"1600","https://www.carrefour.fr/p/patee-pour-chien-adulte-boeuf-poulet-legumes-carrefour-companino-3270190189985"]],["Litière",["Litière minérale",319,"6600ml","https://www.carrefour.fr/p/litiere-minerale-pour-chat-carrefour-companino-3270190696674"]],["Jouet animal",["Balle pour chien",799,"p","https://www.carrefour.fr/p/jouet-pour-chien-balle-ajouree-aime-3281019017358"]],["Friandises animal",["Friandises pour chien",125,"100","https://www.carrefour.fr/p/friandises-pour-chien-adulte-poulet-carrefour-companino-3560070813827"]],["Serviettes",["Serviettes en papier",149,"50p","https://www.carrefour.fr/p/serviettes-en-papier-24x24cm-blanc-x50-carrefour-home-3614611119395"]],["Piles",["Piles AA",169,"4p","https://www.carrefour.fr/p/piles-alcaline-lr6-aa-1-5v-classique-carrefour-3616957750485"]],["Ampoules",["Ampoule LED E27",890,"p","https://www.carrefour.fr/p/ampoule-led-100w-e27-classe-a-carrefour-3617702185583"]],["Bougies",["Bougies blanches",349,"6p","https://www.carrefour.fr/p/bougie-blanc-le-lot-de-6-carrefour-home-3616958716404"]],["Stylo",["Stylos bleus Bic",299,"10p","https://www.carrefour.fr/p/stylo-bille-cristal-original-1-0-mm-bleu-bic-3086123734746"]],["Crayon",["Crayons HB",199,"6p","https://www.carrefour.fr/p/crayons-a-papier-hb-evolution-original-avec-bout-gomme-bic-3086123717527"]],["Colle",["Colle en bâtons",99,"2p","https://www.carrefour.fr/p/batons-de-colle-10g-carrefour-3608141869158"]],["Ruban adhésif",["Ruban adhésif",169,"p","https://www.carrefour.fr/p/ruban-adhesif-19mm-x-25m-invisible-carrefour-3608143817119"]],["Enveloppes",["Enveloppes",225,"50p","https://www.carrefour.fr/p/enveloppe-recycle-x50-80g-m2-carrefour-3616479198130"]],["Timbres",["Lettre verte 20 g",167,"p","https://www.laposte.fr/tarif-lettre-verte"]],["Papier imprimante",["Papier A4, tarif hors remise",450,"500p","https://www.carrefour.fr/p/ramette-de-papier-a4-500-feuilles-80g-carrefour-3270192693787"]],["Crème liquide",["Crème légère, 3 briques",199,"600ml","https://www.carrefour.fr/p/creme-legere-fluide-12-mg-carrefour-classic-3560070613564"]],["Gruyère râpé",["Gruyère râpé Entremont",255,"150","https://www.carrefour.fr/p/fromage-gruyere-rape-igp-entremont-3123930770007"]],["Veau",["Escalopes de veau",1700,"700","https://www.carrefour.fr/p/escalopes-de-veau-escalope-filiere-qualite-carrefour-3276551268276"]],["Porc",["Côtes de porc échine",899,"1000","https://www.carrefour.fr/p/cotes-de-porc-echine-avec-os-filiere-qualite-carrefour-3245416059403"]],["Dinde",["Escalopes de dinde",349,"240","https://www.carrefour.fr/p/escalopes-de-dinde-3230890015977"]],["Charcuterie",["Assortiment de charcuterie",352,"200","https://www.carrefour.fr/p/assortiment-de-charcuterie-carrefour-3560070980116"]],["Bâtons de crabe",["Bâtonnets de surimi",145,"200","https://www.carrefour.fr/p/surimi-batonnets-carrefour-classic-3245412520549"]],["Cabillaud",["Filet de cabillaud",724,"250","https://www.carrefour.fr/p/filet-de-cabillaud-3523680364172"]],["Poissons panés",["Bâtonnets de colin panés",465,"448","https://www.carrefour.fr/p/batonnets-de-poissons-panes-colin-d-alaska-msc-findus-3599741003311"]],["Steaks hachés surgelés",["Steaks hachés Charal",1599,"1000","https://www.carrefour.fr/p/steak-hache-pur-boeuf-15-mg-charal-3227061000023"]],["Fruits rouges surgelés",["Mélange de fruits rouges",389,"500","https://www.carrefour.fr/p/fruits-rouges-carrefour-classic-3560071449018"]]].map(([n,row])=>[simple(n),row]));
+// Coefficients en grammes par pièce, visibles quand ils sont utilisés.
+// Repères Alim'Empreinte (Université Lyon 1). Le poids saisi en g ou kg est prioritaire.
+const pieceMass={banane:150,pomme:150,poire:120,orange:200,citron:120,'citron vert':100,clementine:70,kiwi:100,ananas:1800,melon:800,peche:150,abricot:45,tomate:130,carotte:125,'pomme terre':160,courgette:200,concombre:200,oignon:100,ail:80,echalote:25,poivron:150,poireaux:150,aubergine:400,'chou fleur':1500,salade:300,mangue:400,figue:50};
+const sourceStudy='https://www.quiestlemoinscher.leclerc/assets/public/campaigns/priceDetails/7ef795f7-af13-4d17-87a0-6abd3ba8e52c.pdf';
+const uniqueStudy='https://www.quiestlemoinscher.leclerc/prix-unique-lidl-aldi';
+function publicOffer([name,price,pack,url],s,date,source,place,extra={}){
+ const u=pack.endsWith('p')?'p':pack.endsWith('ml')?'ml':'g',bulk=pack==='g*',q=bulk?1000:parseInt(pack)||1,n=simple(name);
+ return {s,name,price,q,u,bulk,n,words:n,date,source,place,url,indicator:true,...extra}
+}
+const published=[
+ ...privateLabel.map(([name,u,id,code,c])=>{
+  const p=branches[id];
+  return publicOffer([name,c,u,sourceStudy],p.chain,'2026-11-06','Moyenne France','Marque distributeur · étude E.Leclerc du 2 au 6 novembre 2026',{code,format:p.format})
+ }),
+ ...carrefourWeb.map(row=>publicOffer(row,0,'2027-01-01','Carrefour.fr','Sans magasin sélectionné',{format:'hyper',web:true})),
+ ...aldiWeb.map(row=>publicOffer(row,3,'2026-12-29','Offre ALDI France','Selon stock et participation',{until:'2027-01-02'})),
+ ...Object.entries(national).flatMap(([code,[name,u,values]])=>Object.entries(values).map(([id,c])=>{
+  const p=branches[id],weekly=+id>8;
+  return publicOffer([name,c,u,weekly?uniqueStudy:sourceStudy],p.chain,weekly?'2026-12-28':'2026-11-06',weekly?'Relevé France':'Moyenne France',weekly?'Étude E.Leclerc':'Étude E.Leclerc du 2 au 6 novembre 2026',{code,format:p.format})
+ }))
+];
+function offer(x,r,forBudget=false){
+ if(!r.q)return;
+ const key=simple(x.name),fresh=x.r===0;
+ let need=x.q*x.n,weight;
+ if(x.u!==r.u){
+  if(!fresh||!['g','p'].includes(r.u)||!['g','p'].includes(x.u))return;
+  weight=pieceMass[key]||pieceMass[key.split(' ')[0]];
+  if(!weight||typeof weight!=='number'||key==='tomate cerise')return;
+  need=x.u==='p'?need*weight:Math.ceil(need/weight)
+ }
+ const loose=r.bulk&&r.u==='g',packs=loose?need/r.q:Math.ceil(need/r.q);
+ if(!loose&&!forBudget&&(packs*r.q>need*1.5||packs>Math.max(r.u==='p'?24:r.u==='ml'?12:4,x.n)))return;
+ if(forBudget&&packs>Math.max(30,x.n))return;
  const total=Math.round(r.price*packs);
  if(total<=0)return;
- if(x.r===0&&r.u==='g'&&!r.source&&r.price*1000/r.q>({citron:1000,orange:900,pomme:850,poire:900,tomate:1200,courgette:800,banane:700,oignon:850,carotte:800,'pomme terre':700}[simple(x.name)]||2800))return;
- return {...r,packs,total,loose}
+ if(fresh&&r.source!=='Ticket'&&r.source!=='Mon prix'){
+  if(r.u==='g'){
+   const per=r.price*1000/r.q;
+   if(per<30||per>({citron:1000,orange:900,pomme:850,poire:900,tomate:1200,courgette:800,banane:700,oignon:850,carotte:800,'pomme terre':700,echalote:1800,ail:3000}[key]||2800))return
+  }else if(r.u==='p'&&r.price/r.q>({ail:300,banane:150,kiwi:250,pomme:200,poire:200,citron:200,orange:250,tomate:180}[key]||700))return
+ }
+ return {...r,packs,total,loose,need,weight,extra:!loose&&packs*r.q>need*1.5}
 }
-function select(x,s,rows,b,from){
- const entered=b.prices.find(p=>p.s===s&&p.key===productKey(x)&&p.date>=from&&p.date<=today());
- if(entered)return {s,total:entered.c*x.n,price:entered.c,packs:x.n,name:x.name,q:x.q,u:x.u,date:entered.date,source:'Mon prix',place:stores[s]};
- const offers=rows.filter(r=>r.s===s).map(r=>offer(x,r)).filter(Boolean);
- const own=offers.filter(o=>o.source==='Ticket').sort((a,b)=>b.date.localeCompare(a.date)||b.time-a.time);
- if(own.length)return own[0];
- const picked=b.selected[s];
- let candidates=picked?offers.filter(r=>r.storeId===picked):b.zip?offers.filter(r=>r.zip===b.zip):[];
- const local=candidates.length>0;
- if(!local){if(b.local)return null;candidates=offers}
- if(!candidates.length)return null;
- // Pour chaque référence et magasin, garder sa dernière observation.
- const latest=new Map();
- for(const r of candidates){
-  const k=[r.storeId,r.code||r.n,r.q,r.u].join('/');
-  if(!latest.has(k)||latest.get(k).date<r.date)latest.set(k,r)
+const amountOrder=(a,b)=>a.total-b.total||b.date.localeCompare(a.date);
+const byDate=(a,b)=>b.date.localeCompare(a.date)||(b.time||0)-(a.time||0);
+function median(arr){
+ const sorted=[...arr].sort(amountOrder),index=Math.floor(sorted.length/2);
+ return sorted[index]
+}
+function typical(items,now){
+ // Un seul prix par point de vente. Ne pas laisser un grand catalogue dominer la médiane.
+ if(!items.length)return;
+ let choices=items;
+ for(const d of [35,90]){
+  const latest=items.filter(o=>o.date>=shift(now,-d));
+  if(latest.length){choices=latest;break}
  }
- const groups=new Map();
- for(const r of latest.values()){
-  const k=[r.code||r.n,r.q,r.u].join('/');
-  if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)
+ const direct=choices.filter(o=>!o.weight);
+ if(direct.length)choices=direct;
+ const values=new Map();
+ for(const o of choices.sort(byDate)){
+  const id=o.storeId??[o.url,o.s,o.code].join('/');
+  if(!values.has(id))values.set(id,o)
  }
- // Médiane haute des prix par référence, puis panier le plus économique à quantité suffisante.
- const choices=[];
- for(const g of groups.values()){
-  const sorted=g.sort((a,b)=>a.total-b.total||b.date.localeCompare(a.date));
-  const mid=sorted[Math.floor(sorted.length/2)];
-  choices.push({...mid,source:local?'Secteur':'France',points:g.length})
+ return {...median([...values.values()]),points:values.size}
+}
+const looseKey=x=>'kg@'+simple(x.name);
+function canWeigh(x){
+ return x.r===0&&(x.u==='g'||x.u==='p'&&Object.hasOwn(pieceMass,simple(x.name)))
+}
+function select(x,s,rows,b,from,now){
+ const limit=x.r===0?shift(now,-45):from;
+ const entered=b.prices.find(p=>p.s===s&&p.key===productKey(x)&&p.date>=from&&p.date<=now);
+ const branch=branches[s],chain=chainOf(s),picked=b.selected[s];
+ const personal=[],here=[],est=[];
+ if(entered)personal.push({s,total:entered.c*x.n,price:entered.c,packs:x.n,name:x.name,q:x.q,u:x.u,date:entered.date,source:'Mon prix',place:stores[s],time:Infinity});
+ if(canWeigh(x)){
+  const kg=b.prices.find(p=>p.s===s&&p.key===looseKey(x)&&p.date>=from&&p.date<=now);
+  if(kg){
+   const o=offer(x,{s,name:x.name,q:1000,u:'g',price:kg.c,date:kg.date,bulk:true,source:'Mon prix',place:stores[s]});
+   if(o)personal.push(o)
+  }
  }
- choices.sort((a,b)=>a.total-b.total||b.date.localeCompare(a.date));
- return choices[0]
+ for(const r of rows){
+  if(!r||r.extra)continue;
+  if(!r.loose&&r.packs>Math.max(r.u==='p'?24:r.u==='ml'?12:4,x.n))continue;
+  if(r.source==='Ticket'){if(r.s===s)personal.push(r);continue}
+  if(r.s!==chain||branch?.format&&branch.format!==r.format)continue;
+  const atShop=branch?belongs(s,r):picked?r.storeId===picked:b.zip&&r.zip===b.zip;
+  if(atShop)here.push(r);
+  else if(!b.local&&r.date>=limit)est.push(r)
+ }
+ if(personal.length)return personal.sort(byDate)[0];
+ if(here.length){
+  const latest=new Map();
+  for(const o of here.sort(byDate)){
+   const id=[o.storeId,o.code||o.n,o.q,o.u].join('/');
+   if(!latest.has(id))latest.set(id,o)
+  }
+  return {...[...latest.values()].sort(amountOrder)[0],s,source:branch?'Magasin':'Secteur'}
+ }
+ if(!est.length)return null;
+ // Préférer les prix publiés récemment avec le bon format. Pas de report d’un hyper vers un Market ou un City.
+ const fresh=est.filter(o=>o.date>=shift(now,-30));
+ const candidates=fresh.length?fresh:est;
+ const direct=candidates.filter(o=>!o.weight),usable=direct.length?direct:candidates;
+ const nearby=branch?usable.filter(o=>o.zip&&o.zip.slice(0,2)==='77'):[];
+ if(nearby.length)return {...typical(nearby,now),s,indicator:true,source:'Enseigne · 77'};
+ const published=usable.filter(o=>o.indicator).sort(amountOrder);
+ if(x.r===0&&!published.length){
+  const loose=usable.filter(o=>o.bulk);
+  if(loose.length){const m=typical(loose,now);return {...m,s,indicator:true,source:'Enseigne · France'}}
+ }
+ if(published.length)return {...published[0],s};
+ const m=typical(usable,now);
+ return {...m,s,indicator:true,source:'Enseigne · France'}
 }
 function calculate(b,data,pool,now=today()){
- const from=shift(now,-b.days),all=pool.filter(r=>r.date>=from&&r.date<=now&&b.shops.includes(r.s)).concat(tickets(data,from));
+ const from=shift(now,-b.days),all=pool.concat(b.local?[]:published).filter(r=>r.date>=from&&r.date<=now&&(!r.until||r.until>=now)&&(!b.local||r.s>=0&&b.shops.some(s=>chainOf(s)===r.s))).concat(tickets(data,from,b));
  const lines=b.list.map(x=>{
-  const ok=matcher(x),matched=all.filter(r=>r.u===x.u&&ok(r));
-  const prices=stores.map((_,s)=>b.shops.includes(s)?select(x,s,matched,b,from):null);
-  const known=prices.filter(Boolean).sort((a,b)=>a.total-b.total);
-  return {x,prices,best:known[0],count:known.length}
+  const ok=matcher(x),matched=[];
+  for(const r of all){
+   if(r.u!==x.u&&x.r!==0||!ok(r))continue;
+   const o=offer(x,r,true);if(o)matched.push(o)
+  }
+  const prices=stores.map((_,s)=>b.shops.includes(s)?select(x,s,matched,b,from,now):null);
+  const known=prices.filter(Boolean).sort(amountOrder);
+  let reference;
+  if(!b.local&&known.length<b.shops.length){
+   // Repère partagé, jamais un tarif du magasin ni une entrée du classement.
+   const publicRows=matched.filter(o=>!o.until&&o.source!=='Ticket');
+   const fresh=x.r===0&&publicRows.some(o=>o.date>=shift(now,-35));
+   if(fresh)for(let i=publicRows.length-1;i>=0;i--)if(publicRows[i].date<shift(now,-35))publicRows.splice(i,1);
+   const close=publicRows.filter(o=>!o.extra);
+   let item=typical(close.length?close:publicRows,now);
+   const guide=webGuides.get(simple(x.name));
+   if(!item&&guide&&from<='2027-01-01'&&now>='2027-01-01'){
+    const source=guide[3].includes('laposte.fr')?'La Poste':'Carrefour.fr';
+    item=offer(x,publicOffer(guide,-1,'2027-01-01',source,'Tarif publié hors magasin'),true)
+   }
+   if(item)reference={...item,indicator:true,source:'Repère commun',original:item.source||'Open Prices'}
+  }
+  return {x,prices,best:known[0],count:known.length,reference}
  });
  return optimise(b,lines)
 }
+
+
 function optimise(b,lines){
  const n=lines.length,plans=[];
  function plan(ids){
   const choices=lines.map(l=>ids.map(id=>l.prices[id]).filter(Boolean).sort((a,b)=>a.total-b.total)[0]);
   const have=choices.filter(Boolean),count=have.length,raw=sum(have,o=>o.total);
   if(ids.length===2&&new Set(have.map(o=>o.s)).size!==2)return;
-  plans.push({ids,choices,raw,total:raw+(ids.length===2?b.cost:0),count,complete:count===n&&n>0,fr:have.filter(o=>o.source==='France').length})
+  plans.push({ids,choices,raw,total:raw+(ids.length===2?b.cost:0),count,complete:count===n&&n>0,fr:have.filter(o=>o.indicator||o.weight).length})
  }
  for(const s of b.shops)plan([s]);
  for(const s of b.shops)for(const t of b.shops)if(t>s)plan([s,t]);
@@ -321,8 +489,8 @@ function compare(){
 // UI
 const count=n=>countLabel(n,'article');
 const sectionName=r=>sections[r][0];
-const shopName=s=>stores[s]||'À répartir';
-const badge=s=>`<span class="shopName"><i style="background:${palette[s]||'#7b7f96'}"></i>${shopName(s)}</span>`;
+const shopName=s=>branches[s]?.short||stores[s]||'À répartir';
+const badge=s=>`<span class="shopName"><i style="background:${palette[chainOf(s)]||'#7b7f96'}"></i>${shopName(s)}</span>`;
 const dLabel=d=>fmt(d,{dateStyle:'short'});
 const action=(k,label,ic='',style='text')=>btn('c-'+k,label,ic,style);
 const mini=(k,label,ic)=>iconbtn('c-'+k,label,ic);
@@ -538,7 +706,7 @@ function listPanel(b){
  ${b.saved.length?action('reuse','Reprendre ma dernière liste · '+b.saved.length,'loop','text reuseBtn'):''}
  <div id="shopHints">${suggestions(term)}</div>
  ${rows.length?`<div class="mobileListBar">${action('toList','Ma liste <b>'+rows.length+'</b>','cart','btn soft')+action('tab:1','Comparer','bilan','btn')}</div>`:''}
- ${b.zip?'<small class="builderZone">Secteur · '+b.zip+' · modifiable dans Mes magasins</small>':''}
+ ${b.zip?'<small class="builderZone">Secteur · '+(melun(b)?'Melun '+b.zip+' · '+countLabel(b.shops.length,'magasin'):b.zip)+' · modifiable dans Mes magasins</small>':''}
  </section>
  <section class="card stack shoppingRows" id="myShopping" tabindex="-1"><div class="row"><h2>Ma liste <span class="shopNum" aria-live="polite">${rows.length}</span></h2>${rows.length?action('more','Gérer','prefs'):''}</div>
  ${rows.length?action('toGrid','Ajouter des produits','plus','btn soft smallAdd'):''}
@@ -590,58 +758,94 @@ function purchaseList(){
  return [...m.values()].slice(0,100)
 }
 
-const where=(b)=>b.local?(b.zip?'Secteur '+b.zip:'Mes magasins'):(b.zip?b.zip+' et France':'France');
+const where=b=>melun(b)?'Melun · '+countLabel(b.shops.length,'magasin'):b.local?(b.zip?'Secteur '+b.zip:'Mes magasins'):(b.zip?b.zip+' et France':'France');
+const outLink=(url,name)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`;
+const shopAddress=i=>branches[i]?`<small class="shopAddress">${branches[i].address} · ${branches[i].zip} ${branches[i].town}<br>${outLink(branches[i].url,'Voir le magasin')}</small>`:'';
 function settings(){
- const b=get();
+ const b=get(),area=melun(b);
  show('Mes magasins',`<div class="stack">
+ ${sel('shopArea','Zone de courses',['Melun et alentours','Autre secteur en France'],area?0:1)}
+ <div id="nearRows">
+ <small>Coche les magasins à comparer. Chaque point de vente a son propre historique de prix.</small>
+ ${localIds.map(i=>`<div class="nearShop">${tickBox('chain'+i,stores[i],(area?b.shops:starter).includes(i))}${shopAddress(i)}</div>`).join('')}
+ </div><div id="otherRows" class="stack">
  ${input('shopZip','Code postal (facultatif)',b.zip,'inputmode="numeric" maxlength="5" autocomplete="postal-code" placeholder="5 chiffres"')}
- <small>Les prix sont recherchés d’abord dans le code postal indiqué. Tu peux aussi choisir un point de vente par enseigne. Ton secteur reste sur cet appareil.</small>
- <div id="chainRows">${stores.map((name,i)=>`<div class="chainSetting">${tickBox('chain'+i,badge(i),b.shops.includes(i))}<select aria-label="Magasin ${name}" id="branch${i}"></select></div>`).join('')}</div>
- ${tickBox('localOnly','Limiter aux magasins choisis, au code postal et à mes propres relevés',b.local)}
+ <small>Priorité au code postal indiqué ou au magasin choisi pour chaque enseigne.</small>
+ <div id="chainRows">${groups.map((name,i)=>`<div class="chainSetting">${tickBox('chain'+i,badge(i),area||b.shops.includes(i))}<select aria-label="Magasin ${name}" id="branch${i}"></select></div>`).join('')}</div>
+ </div>
+ ${tickBox('localOnly','Prix locaux uniquement',b.local)}
+ <small>Active cette option pour masquer tous les prix indicatifs et les repères France.</small>
  <div class="pair">${input('shopCost','Coût du détour (€)',val(b.cost),'inputmode="decimal"')}${input('shopMin','Gain net minimum (€)',val(b.min),'inputmode="decimal"')}</div>
- <small>Le coût du trajet supplémentaire est soustrait une fois. Le seuil détermine si deux arrêts valent la peine.</small>
+ <small>Le coût du trajet supplémentaire est déduit une seule fois du gain prévu entre deux magasins.</small>
  ${sel('shopAge','Ancienneté maximale des prix',['30 jours','90 jours','180 jours','365 jours'],[30,90,180,365].indexOf(b.days))}
- <small>Les relevés peuvent être anciens et les marques différentes. Une enseigne sans prix connu reste visible.</small>
  </div>`,mainButton('settingsSave','Enregistrer','tick'));
  function choices(){
+  const local=+$('#shopArea').value===0;
+  $('#nearRows').hidden=!local;$('#otherRows').hidden=local;
+  if(local)return;
   const postal=$('#shopZip').value.trim(),available=new Set(records.map(r=>r.storeId));
-  for(let i=0;i<5;i++){
+  for(let i=0;i<groups.length;i++){
    const sel=$('#branch'+i),old=sel.children.length?sel.value:b.selected[i]||'';
    const list=Object.entries(feed?.locations||{}).filter(([id,l])=>l[0]===i&&(available.has(+id)||id===String(old))).sort((a,b)=>Number(b[1][2]===postal)-Number(a[1][2]===postal)||String(a[1][2]).localeCompare(b[1][2]));
    sel.innerHTML='<option value="">'+(list.some(([id,l])=>l[2]===postal&&postal)?'Priorité au '+postal:postal?'Aucun relevé au '+postal:'Tous les points disponibles')+'</option>'+list.map(([id,l])=>`<option value="${+id}" ${String(old)===id?'selected':''}>${esc([l[2],l[3],l[1]].filter(Boolean).join(' · '))} · n°${+id}</option>`).join('');
   }
  }
- choices();$('#shopZip').onchange=choices;if(!feed)loadData().then(()=>{if($('#branch0')&&modal.open)choices()})
+ choices();$('#shopArea').onchange=choices;$('#shopZip').onchange=choices;if(!feed)loadData().then(()=>{if($('#branch0')&&modal.open)choices()})
 }
 async function saveSettings(){
- const b=get(),shops=[],selected={},zip=$('#shopZip').value.trim();
- for(let i=0;i<5;i++)if($('#chain'+i).checked){shops.push(i);if(+$('#branch'+i).value)selected[i]=+$('#branch'+i).value}
+ const b=get(),near=+$('#shopArea').value===0,shops=[],selected={},zip=near?'77000':$('#shopZip').value.trim();
+ for(const i of near?localIds:groups.map((_,i)=>i))if($('#chain'+i).checked){shops.push(i);if(!near&&+$('#branch'+i).value)selected[i]=+$('#branch'+i).value}
  const cost=cents($('#shopCost').value||'0'),min=cents($('#shopMin').value||'0'),local=$('#localOnly').checked;
- if(!shops.length)return alert('Sélectionne au moins une enseigne.');
+ if(!shops.length)return alert('Sélectionne au moins un magasin.');
  if(!/^(\d{5})?$/.test(zip)||!int(cost,99999)||!int(min,99999))return alert('Vérifie le code postal, le coût et le gain souhaité.');
  if(local&&!zip&&!Object.keys(selected).length&&!confirm('Sans code postal ni magasin précis, seuls tes prix personnels et tes tickets seront comparés. Continuer ?'))return;
  const days=[30,90,180,365][+$('#shopAge').value];
- if(await store({...b,shops,selected,zip,local,cost,min,days,trip:null})){resetFocus();closeRender()}
+ if(await store({...b,shops,selected,area:near?'melun':'other',zip,local,cost,min,days,trip:null})){resetFocus();closeRender()}
 }
-
+function localStudy(b){
+ const ids=b.shops.filter(s=>branches[s]?.qc).sort((a,b)=>branches[a].basket-branches[b].basket);
+ if(!ids.length||today()>'2027-03-31'||today()<'2027-01-01'||b.local)return '';
+ return `<details class="card shopAbout"><summary>Panier témoin près de Melun</summary>
+ <div class="stack"><small>Prix des 103 produits du panier type de Que Choisir, consultés le 1ᵉʳ janvier 2027. Ce panier indépendant ne sert jamais à calculer le prix de ta liste.</small>
+ ${ids.map(i=>`<div class="row"><span>${outLink('https://www.quechoisir.org/carte-interactive-drives-n21243/drive-magasin-dm'+branches[i].qc+'/',shopName(i))}</span><b>${money(branches[i].basket)}</b></div>`).join('')}
+ <small>Leclerc correspond au drive. L’hypermarché Carrefour de la RN7 est référencé à Dammarie-les-Lys par Que Choisir. Seuls les points avec une fiche correspondante sont présentés.</small></div></details>`
+}
+const shown=o=>(o.indicator||o.weight?'≈ ':'')+money(o.total);
+function estimate(a){
+ const parts=a.lines.map(l=>l.best||l.reference).filter(Boolean);
+ if(!parts.length||a.chosen||!a.lines.some(l=>l.reference))return '';
+ return `<div class="guidePrice"><div class="row"><span>Budget indicatif</span><strong>≈ ${money(sum(parts,o=>o.total))}</strong></div><small>${parts.length}/${a.n} articles · repères communs et prix disponibles. Ce montant ne correspond à aucun panier en magasin.</small></div>`
+}
+function asGuide(l){
+ return l.reference?`<small class="guideTag">≈ ${money(l.reference.total)} · repère commun</small>`:''
+}
+function guideDetail(l){
+ if(!l.reference)return '';
+ const o=l.reference;
+ return `<details class="guidePrice"><summary>Repère commun · ≈ ${money(o.total)}</summary><small>Budget de secours quand un prix manque, exclu du classement. ${o.extra?'Format de vente plus grand que la quantité demandée. ':''}${esc(o.original)}.</small>${offerDetail(o)}</details>`
+}
 
 function publicInfo(b){
  return `<details class="card shopAbout"><summary>Sources et actualisation des prix</summary>
  <div class="stack">
  <small>Catalogue public ${feed?'du '+dLabel(feed.date)+' · '+records.length.toLocaleString('fr-FR')+' relevés avec format':'indisponible'}${stamp?' · Dernière vérification des nouveautés le '+dLabel(stamp):''}.</small>
- <small>Priorité à tes prix saisis et aux tickets dont le format est lisible. Vérifie le magasin sur les tickets. Tes tickets et saisies sont rattachés à l’enseigne, quel que soit le secteur. Les autres prix proviennent de relevés participatifs hors promotions identifiées, sur ${b.days} jours maximum. Ni la disponibilité ni le prix du jour ne sont garantis.</small>
- <small>Par référence, seul le dernier prix de chaque point de vente est retenu. La médiane haute sert de repère, puis le format le moins cher couvrant la quantité souhaitée est proposé. Les paquets sont comptés en entier, le vrac au poids. La marque peut varier. Les relevés « France » peuvent provenir de magasins différents.</small>
- <small>Le bouton Comparer consulte les derniers relevés publics en France et le catalogue enregistré. La liste et le code postal restent sur l’appareil. Le chargement complet renouvelle toutes les références.</small>
+ <small>Les prix enregistrés pour ce magasin et les tickets datés avec un format reconnu passent en premier. À Melun, un ticket sans commune reste à confirmer. Les anciens prix sans adresse restent dans « Autre secteur en France ».</small>
+ <small>≈ indique une estimation. Hors mode local, on complète avec les offres nationales valables, les prix publiés sur le web et les observations de la même enseigne en Seine-et-Marne ou en France. Le Market et le City sont séparés de l’hypermarché. Les marques peuvent varier. Disponibilité et prix en rayon à vérifier.</small>
+ <small>Un repère commun reprend un prix médian observé, tous magasins confondus, pour prévoir ton budget. Un seul relevé peut suffire. Les plus récents et les formats directs sont privilégiés. Ces repères sont exclus du classement. Les paquets sont comptés en entier, le vrac au poids.</small>
+ <small>Compléments datés · ${outLink('https://www.carrefour.fr/r/fruits-et-legumes','Carrefour.fr')} hors magasin, ${outLink('https://www.aldi.fr/offres-et-bons-plans.html','ALDI France')}, ${outLink('https://www.quiestlemoinscher.leclerc/','études E.Leclerc')} et ${outLink('https://alimempreinte.univ-lyon1.fr/img/Tableau%20du%20poids%20moyen%20de%20Fruits%20et%20L%C3%A9gumes%20PDF.pdf','poids moyens par pièce')}. Les actualisations automatiques concernent Open Prices. Sur les fruits et légumes, les estimations d’enseigne de plus de 45 jours sortent du classement et ne servent que de repère de budget. Les offres expirées disparaissent.</small>
+ <small>Le bouton Comparer consulte les derniers relevés publics en France et le catalogue enregistré. La liste et le code postal restent sur l’appareil. Le rechargement complet renouvelle les données Open Prices.</small>
  ${busy?'<small>'+esc(message)+'</small>':action('fresh','Vérifier les derniers prix','loop','btn soft slim')+(feed?action('full','Recharger le catalogue complet · ≈ 50 Mo','save','text'):'')}
  <small>Données <a href="https://prices.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Prices · Open Food Facts</a> et © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">contributeurs OpenStreetMap</a> sous <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>. <a href="./prix-fr.json" download>Extrait public fourni</a> · ${action('publicData','Exporter les relevés publics actifs')}</small>
  </div></details>`
 }
-const sourceLabel=o=>o.source+(o.points>1?' · médiane de '+o.points+' magasins':'');
+const sourceLabel=o=>o.source+(o.points>1?' · médiane de '+o.points+' relevés':'');
 function offerDetail(o){
  const detail=o.loose?display(Math.round(o.packs*o.q),'g')+' en vrac':(o.packs>1?o.packs+' × ':'')+display(o.q,o.u);
  return `<div class="offerDetails"><b>${esc(o.name)}${o.brand?' · '+esc(o.brand):''}</b>
  <small>${detail} · ${money(o.price)}${o.loose?'/kg':' par lot'}${o.u!=='p'&&!o.loose?' · '+money(Math.round(1000*o.price/o.q))+'/'+(o.u==='ml'?'L':'kg'):''}</small>
- <small>${esc(sourceLabel(o))} · ${esc(o.place)} · ${dLabel(o.date)}${o.date<shift(today(),-90)?' · ancien':''}</small>
+ <small>${esc(sourceLabel(o))} · ${esc(o.place)} · ${dLabel(o.date)}${o.date<shift(today(),-45)?' · ancien':''}</small>
+ ${o.weight?`<small>Poids estimé · ${o.weight} g par pièce. Modifie la quantité en grammes pour préciser.</small>`:''}
+ ${o.url?`<small>${outLink(o.url,o.url===sourceStudy?'Étude de prix · PDF 104 Mo':'Voir la source')}${o.until?' · offre jusqu’au '+dLabel(o.until):''}</small>`:''}
  ${o.ref?`<a href="https://prices.openfoodfacts.org/prices/${+o.ref}" target="_blank" rel="noopener noreferrer" class="small">Voir le relevé${o.code?' · '+esc(o.code):''}</a>`:''}</div>`
 }
 function priceEditor(i){
@@ -649,22 +853,27 @@ function priceEditor(i){
  const x=b.list[i],key=productKey(x);
  const matches=[];
  for(const t of db.tx){
-  const s=shopIndex(t.name);if(t.kind||!b.shops.includes(s)||t.date<shift(today(),-b.days))continue;
+  const group=shopIndex(t.name),s=scoped(b,group,t.name);
+  if(t.kind||group<0||t.date>today()||t.date<shift(today(),-b.days))continue;
+  const ambiguous=s<0&&[norm(groups[group]),'leclerc','carrefour market','carrefour city','intermarche super'].includes(norm(t.name));
+  if(!b.shops.includes(s)&&!ambiguous)continue;
   const word=simple(x.name).split(' ')[0];
-  for(const item of t.items)if(item.amount>0&&word.length>=3&&simple(item.name).split(' ').some(k=>k===word||k.startsWith(word.slice(0,5))))matches.push({s,name:item.name,date:t.date,c:item.amount})
+  for(const item of t.items)if(item.amount>0&&word.length>=3&&simple(item.name).split(' ').some(k=>k===word||k.startsWith(word.slice(0,5))))matches.push({s,group,format:formatOf(group,t.name),name:item.name,date:t.date,c:item.amount})
  }
  show(x.name,`<div class="stack">
  <div class="panel"><div class="row"><b>${qtyText(x)}</b>${action('edit:'+i,'Modifier','edit')}</div>
- <small>Totaux comparés pour cette quantité. Pour remplacer un prix, saisis ce que coûte ${display(x.q,x.u)} à l’unité ou au format indiqué.</small></div>
+ <small>Totaux comparés pour cette quantité. Pour remplacer un prix, saisis ce que coûte ${display(x.q,x.u)} à l’unité ou au format indiqué. ${canWeigh(x)?'Pour le vrac, utilise le champ €/kg. Il servira aussi pour les autres quantités de ce produit.':''}</small></div>
+ ${guideDetail(line)}
  ${b.shops.map(s=>{
-  const own=b.prices.find(p=>p.s===s&&p.key===key),o=line.prices[s];
-  return `<div class="offerCell"><div class="row">${badge(s)}<b class="${o&&o.total===line.best?.total?'positive':''}">${o?money(o.total):'Prix inconnu'}</b></div>
-  ${o?offerDetail(o):''}
+  const own=b.prices.find(p=>p.s===s&&p.key===key),kg=b.prices.find(p=>p.s===s&&p.key===looseKey(x)),o=line.prices[s];
+  return `<div class="offerCell"><div class="row">${badge(s)}<b class="${o&&o.total===line.best?.total?'positive':''}">${o?shown(o):asGuide(line)||'À relever'}</b></div>
+  ${o?offerDetail(o):'<small>Aucun prix propre à ce magasin</small>'}
   ${own?'<small>Prix saisi le '+dLabel(own.date)+(own.date<shift(today(),-b.days)?' · trop ancien':'')+'</small>':''}
   <label class="priceSet"><span>${esc(stores[s])} · ${display(x.q,x.u)} (€)</span><input id="own${s}" inputmode="decimal" placeholder="Mon prix" value="${own?val(own.c):''}"></label>
-  ${matches.filter(m=>m.s===s).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2).map(m=>action('quote:'+s+':'+m.c,'Reprendre '+money(m.c)+' · '+esc(m.name)+' · '+dLabel(m.date),'journal','text receiptLink')).join('')}</div>`
+  ${canWeigh(x)?`<label class="priceSet"><span>Ou en vrac, prix au kilo (€)${kg?' · '+dLabel(kg.date):''}</span><input id="kg${s}" inputmode="decimal" placeholder="€/kg" value="${kg?val(kg.c):''}"></label>`:''}
+  ${matches.filter(m=>m.s===s||m.s<0&&m.group===chainOf(s)&&(!branches[s]?.format||m.format===branches[s].format||m.format==='hyper')).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2).map(m=>action('quote:'+s+':'+m.c+'_'+m.date,(m.s<0?'Confirmer le magasin · ':'Reprendre ')+money(m.c)+' · '+esc(m.name)+' · '+dLabel(m.date),'journal','text receiptLink')).join('')}</div>`
  }).join('')}
- <small>Les prix enregistrés concernent cette enseigne et ce format. Efface le champ pour reprendre les relevés disponibles. Vérifie le conditionnement avant de reprendre une ligne de ticket.</small>
+ <small>L’application retient le relevé personnel le plus récent. À date égale, le prix du format exact est prioritaire. Efface le champ pour reprendre les relevés disponibles. Vérifie le conditionnement avant de reprendre une ligne de ticket.</small>
  </div>`,action('cancelPrice','Annuler')+action('priceSave:'+i,'Enregistrer','tick','btn'))
 }
 async function priceSave(i){
@@ -672,12 +881,21 @@ async function priceSave(i){
  for(const s of b.shops){
   const str=$('#own'+s).value.trim(),c=cents(str),old=prices.find(p=>p.s===s&&p.key===key);
   if(str&&!int(c,999999,1))return alert('Vérifie le prix chez '+stores[s]+'.');
-  if(str&&old?.c===c)continue;
+  const ticketDate=$('#own'+s).dataset.ticket;
+  if(canWeigh(x)){
+   const raw=$('#kg'+s).value.trim(),rate=cents(raw),k=looseKey(x),before=prices.find(p=>p.s===s&&p.key===k);
+   if(raw&&!int(rate,999999,1))return alert('Vérifie le prix au kilo chez '+stores[s]+'.');
+   if(!raw||rate!==before?.c){
+    prices=prices.filter(p=>p!==before);
+    if(raw)prices.push({key:k,s,c:rate,date:today()})
+   }
+  }
+  if(str&&old?.c===c&&!ticketDate)continue;
   prices=prices.filter(p=>p!==old);
-  if(str)prices.push({key,s,c,date:today()})
+  if(str)prices.push({key,s,c,date:validDay(ticketDate)?ticketDate:today()})
  }
  if(prices.length>5000)return alert('Trop de prix personnels enregistrés.');
- if(await store({...b,prices})){closeRender();notice('Prix mis à jour')}
+ if(await store({...b,prices,trip:null})){resetFocus();closeRender();notice('Prix mis à jour')}
 }
 const planTitle=p=>p.ids.map(shopName).join(' + ');
 function ranking(b,a){
@@ -685,18 +903,18 @@ function ranking(b,a){
  let html;
  if(chosen){
   const isPair=chosen===pair;
-  const winner=isPair?first.complete?'Deux arrêts avantageux':'Deux enseignes couvrent la liste':full.length>1&&full[1].total===first.total?'Meilleur total à égalité':full.length>1?'Le moins cher des paniers complets':'Seul panier complet estimé';
-  html=`<div class="shopResult"><small>${winner}</small><h2>${planTitle(chosen)}</h2><strong class="shopTotal">${money(chosen.total)}</strong>
+  const winner=isPair?first.complete?'Deux arrêts avantageux':'Deux magasins couvrent la liste':full.length>1&&full[1].total===first.total?'Meilleur total à égalité':full.length>1?'Meilleur panier complet':'Seul panier complet estimé';
+  html=`<div class="shopResult"><small>${chosen.fr?'Estimation · ':''}${winner}</small><h2>${planTitle(chosen)}</h2><strong class="shopTotal">${chosen.fr?'≈ ':''}${money(chosen.total)}</strong>
   ${isPair?`<small>${money(chosen.raw)} en courses + ${money(b.cost)} de détour</small>`:''}
-  ${isPair&&saving!==null?`<div class="profit">${money(saving)} économisés par rapport à ${planTitle(first)}, détour déduit</div>`:!isPair&&full.length>1&&full[1].total>first.total?`<div class="profit">${money(full[1].total-first.total)} de moins que chez ${planTitle(full[1])}</div>`:''}
-  <small>${n} sur ${n} avec un prix${chosen.fr?' · '+chosen.fr+' au tarif indicatif France':''}</small>
+  ${isPair&&saving!==null?`<div class="profit">${money(saving)} de gain estimé par rapport à ${planTitle(first)}, détour déduit</div>`:!isPair&&full.length>1&&full[1].total>first.total?`<div class="profit">${money(full[1].total-first.total)} de moins que chez ${planTitle(full[1])}</div>`:''}
+  <small>${n} sur ${n} avec un prix${chosen.fr?' · '+chosen.fr+' indicatif(s)':''}</small>
   ${mainButton('route:'+chosen.ids.join('-'),'Utiliser cette répartition','cart')}</div>`
  }else{
   const subset=optimise(b,a.lines.filter(l=>l.best)),p=subset.chosen;
   html=`<div class="unknownResult stack"><h2>${a.fromCount?'Comparaison partielle':'Pas encore de prix comparables'}</h2><small>${a.fromCount} sur ${n} avec un prix. Aucun panier complet chez une ou deux enseignes. Les prix inconnus ne valent jamais zéro.</small>
   ${p?`<div class="panel stack"><div><small>Sur les ${count(a.fromCount)} avec prix uniquement</small>
    <b>${planTitle(p)} · ${money(p.total)}</b>
-   <small>${p.ids.length===2?'Détour inclus. ':''}${p.fr?p.fr+' au tarif indicatif France. ':''}Reste à chiffrer · ${a.lines.filter(l=>!l.best).map(l=>esc(l.x.name)).join(' · ')}</small></div>
+   <small>${p.ids.length===2?'Détour inclus. ':''}${p.fr?p.fr+' indicatif(s). ':''}Reste à chiffrer · ${a.lines.filter(l=>!l.best).map(l=>esc(l.x.name)).join(' · ')}</small></div>
    ${action('partial:'+p.ids.join('-'),'Répartir ces articles','cart','btn soft full')}</div>`:''}
   ${a.common.length?'<div class="panel"><b>Comparables partout · '+count(a.common.length)+'</b>'+b.shops.map(s=>'<div class="row">'+badge(s)+'<b>'+money(sum(a.common,l=>l.prices[s].total))+'</b></div>').join('')+'</div>':''}
   ${action('tab:2','Utiliser ma liste par rayon','cart','btn soft')}
@@ -719,31 +937,37 @@ function splitDetails(b,a){
 function comparePanel(b){
  if(!b.list.length)return `<section class="card stack">${empty('Ta liste est vide','Ajoute tes produits pour comparer les enseignes.',action('tab:0','Faire ma liste','plus','btn'))}</section>`;
  const a=compare();
- const isLocal=a.lines.some(l=>l.prices.some(o=>o?.source==='Secteur'));
+ const isLocal=a.lines.some(l=>l.prices.some(o=>o&&!o.indicator));
  const scope=b.zip&&!isLocal&&feed?'Aucun prix public local correspondant à cette liste. ':'';
- return `<div class="stack"><div class="shopInfo"><div><b>${where(b)} · ${b.days} jours max.</b><small>${scope}${b.local?'Relevés du secteur et prix personnels.':'Les prix « France » sont indicatifs et peuvent venir de plusieurs villes.'} Marques et conditionnements à vérifier.</small>
+ return `<div class="stack"><div class="shopInfo"><div><b>${where(b)} · ${b.days} jours max.</b><small>${scope}${b.local?'Prix locaux et relevés personnels uniquement.':'≈ prix indicatif, hors magasin ou poids estimé. Les repères communs sont exclus du classement.'} Marques et conditionnements à vérifier.</small>
  <small aria-live="polite">${esc(message||(loading?'Chargement des prix…':stamp?'Nouveautés vérifiées le '+dLabel(stamp):''))}</small></div>${mini('settings','Réglages de comparaison','prefs')}</div>
  <div class="grid shopGrid resultsGrid"><div class="stack">
- <section class="card stack">${ranking(b,a)}
- <div class="row"><h3>Par enseigne</h3><small>Articles chiffrés</small></div>
- <div>${a.single.map(p=>`<button data-go="c-chain:${p.ids[0]}" class="chainLine">${badge(p.ids[0])}<small>${p.count}/${a.n}</small><b>${p.count?money(p.total):'—'}${p.count&&!p.complete?'<small>partiel</small>':''}</b>${ico('next')}</button>`).join('')}</div>
- <small>Seuls les paniers complets sont classés par prix. Les autres indiquent le sous-total connu. Touche une enseigne pour voir son panier.</small>
+ <section class="card stack">${estimate(a)}${ranking(b,a)}
+ <div class="row"><h3>Par magasin</h3><small>Articles chiffrés</small></div>
+ <div>${a.single.map(p=>`<button data-go="c-chain:${p.ids[0]}" class="chainLine">${badge(p.ids[0])}<small>${p.count}/${a.n}</small><b>${p.count?(p.fr?'≈ ':'')+money(p.total):a.lines.every(l=>l.reference)?'≈ '+money(sum(a.lines,l=>l.reference.total))+'<small>repère</small>':'À relever'}${p.count&&!p.complete?'<small>partiel</small>':''}</b>${ico('next')}</button>`).join('')}</div>
+ <small>Seuls les paniers complets sont classés par prix. Les autres indiquent le sous-total connu. Touche un magasin pour voir les prix et les articles manquants.</small>
  </section>${splitDetails(b,a)}</div>
  <section class="card stack"><div class="row"><h2>Par article</h2><small>${count(a.n)}</small></div><small>Touche une ligne pour voir les marques, les magasins, les dates et saisir tes propres prix.</small>
  <div>${a.lines.map((l,i)=>{
   const o=l.best,runner=l.prices.filter(Boolean).sort((a,b)=>a.total-b.total)[1],diff=runner?runner.total-o.total:0;
   return `<button class="bestLine" data-go="c-prices:${i}"><span class="itemText"><b>${esc(l.x.name)}</b><small>${qtyText(l.x)}</small>
-  ${o?badge(o.s)+`<small>${esc(o.name)} · ${esc(o.source)} · ${dLabel(o.date)}</small>`:''}</span>
-  <span><b>${o?money(o.total):'Ajouter un prix'}</b><small>${l.count>1?diff?money(diff)+' de moins':'À égalité':l.count?'Seul prix':'Inconnu'}</small></span>${ico('next')}</button>`
+  ${o?badge(o.s)+`<small>${esc(o.name)} · ${esc(o.source)} · ${dLabel(o.date)}${o.weight?' · '+o.weight+' g/pièce':''}</small>`:l.reference?' <small>'+esc(l.reference.name)+' · '+dLabel(l.reference.date)+'</small>':''}</span>
+  <span><b>${o?shown(o):l.reference?shown(l.reference):'Saisir un prix'}</b><small>${l.count>1?diff?money(diff)+' de moins':'À égalité':l.count?'Seul prix':l.reference?'Repère commun':'À relever'}</small></span>${ico('next')}</button>`
  }).join('')}</div>${action('tab:2','Ma checklist','tick','btn soft full')}</section>
- </div>${publicInfo(b)}</div>`
+ </div>${localStudy(b)}${publicInfo(b)}</div>`
+}
+function projection(a,s){
+ const prices=a.lines.map(l=>l.prices[s]||l.reference).filter(Boolean);
+ const common=prices.filter(o=>o.source==='Repère commun').length;
+ if(!common)return '';
+ return `<div class="guidePrice"><div class="row"><span>Avec les repères</span><strong>≈ ${money(sum(prices,o=>o.total))}</strong></div><small>${prices.length}/${a.n} articles · ${common} avec un repère commun. Total exclu du classement.</small></div>`
 }
 function chainView(s){
  const a=compare(),p=a.single.find(p=>p.ids[0]===s);
- show(stores[s],`<div class="stack"><div class="note"><b>${p.count?(p.complete?'Estimation':'Sous-total')+' · '+money(p.raw):'Aucun prix connu'}</b><small>${p.count} sur ${a.n} avec un prix</small></div>
+ show(stores[s],`<div class="stack">${shopAddress(s)}<div class="note"><b>${p.count?(p.complete?'Estimation':'Sous-total')+' · '+(p.fr?'≈ ':'')+money(p.raw):'Aucun prix connu'}</b><small>${p.count} sur ${a.n} avec un prix${p.fr?' · dont '+p.fr+' indicatif(s)':''}</small></div>${projection(a,s)}
  ${action('batch:'+s,'Saisir les prix de ce magasin','edit','btn soft full')}
- ${a.lines.map((l,i)=>`<div class="offerCell"><div class="row"><b>${esc(l.x.name)} · ${qtyText(l.x)}</b><b>${l.prices[s]?money(l.prices[s].total):'—'}</b></div>
- ${l.prices[s]?offerDetail(l.prices[s]):'<small>Aucun prix comparable</small>'}${action('prices:'+i,'Comparer ou saisir un prix','edit')}</div>`).join('')}</div>`,mainButton('route:'+s,'Faire mes courses ici','cart'))
+ ${a.lines.map((l,i)=>`<div class="offerCell"><div class="row"><b>${esc(l.x.name)} · ${qtyText(l.x)}</b><b>${l.prices[s]?shown(l.prices[s]):asGuide(l)||'À relever'}</b></div>
+ ${l.prices[s]?offerDetail(l.prices[s]):'<small>Aucun prix propre à ce magasin</small>'}${action('prices:'+i,'Comparer ou saisir un prix','edit')}</div>`).join('')}</div>`,mainButton('route:'+s,'Faire mes courses ici','cart'))
 }
 
 
@@ -778,7 +1002,7 @@ function resetFocus(){filterStore=-2;focusAisle=-1;showDone=true}
 function checklist(b){
  const n=b.list.length;if(!n)return `<section class="card">${empty('Aucun article','Prépare ta liste pour commencer.',action('tab:0','Faire ma liste','plus','btn'))}</section>`;
  const a=compare(),picked=b.list.filter(x=>x.done).length;
- const rows=b.list.map((x,i)=>{const s=b.trip?.[i]??-1;return {x,i,s,offer:a.lines[i].prices[s]}});
+ const rows=b.list.map((x,i)=>{const s=b.trip?.[i]??-1;return {x,i,s,offer:a.lines[i].prices[s]||a.lines[i].reference||(!b.trip?a.lines[i].best:null)}});
  const shops=b.trip?[...new Set(rows.map(t=>t.s))]:[];
  if(!shops.includes(filterStore))filterStore=-2;
  const group=rows.filter(t=>filterStore===-2||t.s===filterStore);
@@ -796,7 +1020,7 @@ function checklist(b){
  </section>
  <section class="card stack">
  ${grouped(visible,({x,s,i,offer:o})=>`<button role="checkbox" aria-checked="${x.done}" class="checkItem" data-go="c-check:${i}"><span class="box">${x.done?ico('tick'):''}</span><span class="itemText">
- <b>${esc(x.name)}</b><small>${qtyText(x)}${s>=0?' · '+shopName(s):''}</small>${o?`<small>${esc(o.name)}${o.brand?' · '+esc(o.brand):''} · ${o.loose?'Vrac':(o.packs>1?o.packs+' × ':'')+display(o.q,o.u)}</small>`:''}</span>${o?'<b>'+money(o.total)+'</b>':''}</button>`)||'<small>Plus rien à prendre dans cette sélection.</small>'}
+ <b>${esc(x.name)}</b><small>${qtyText(x)}${s>=0?' · '+shopName(s):''}</small>${o?`<small>${esc(o.name)}${o.brand?' · '+esc(o.brand):''} · ${o.source==='Repère commun'?'Repère commun · ':''}${o.loose?'Vrac':(o.packs>1?o.packs+' × ':'')+display(o.q,o.u)}</small>`:''}</span>${o?'<b>'+shown(o)+'</b>':''}</button>`)||'<small>Plus rien à prendre dans cette sélection.</small>'}
  ${focusAisle!==-1?action('zoneNext','Rayon suivant','next','btn soft full'):''}
  ${picked===n?mainButton('finish','Terminer et garder la liste','tick'):''}
  <a href="#scanner" class="button full">${ico('scan')}Scanner un ticket</a><small>Cocher ne crée aucune dépense. Seuls les achats validés dans ton carnet sont comptabilisés.</small>
@@ -892,7 +1116,7 @@ async function handle(k,v,w){
  case 'batchSave':await batchSave(i);break;
  case 'prices':await loadData();if(current==='courses'&&!locked&&get().list[i]?.id===x?.id)priceEditor(i);break;
  case 'priceSave':await priceSave(i);break;
- case 'quote':$('#own'+v).value=val(+w);$('#own'+v).focus();break;
+ case 'quote':{const [price,date]=w.split('_'),el=$('#own'+v);el.value=val(+price);el.dataset.ticket=date;el.oninput=()=>delete el.dataset.ticket;el.focus();break}
  case 'settings':settings();break;
  case 'settingsSave':await saveSettings();break;
  case 'fresh':recent(true);break;

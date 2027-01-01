@@ -11,7 +11,7 @@ function updateOffline(){
 }
 function setupInstall(){
  const group=$('#installGroup');if(!group)return;
- group.innerHTML='<small>Au fil du mois · 4.0.0</small><p class="small">'+esc(offlineMessage)+'</p>'+
+ group.innerHTML='<small>Au fil du mois · 4.1.0</small><p class="small">'+esc(offlineMessage)+'</p>'+
  (standalone()?'<small>Application installée</small>':btn('installPwa','Installer sur mon téléphone','save','btn soft full'))+
  (pendingUpdate?btn('refreshPwa','Appliquer la mise à jour','loop','btn full'):'')
 }

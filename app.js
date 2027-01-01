@@ -88,13 +88,13 @@ function budgetCard(m){
 }
 function home(){
  const d=today(),m=month(d);activeMonth=m;
- const fresh=!problem&&emptyNotebook(db);
+ const fresh=!problem&&emptyNotebook(db,true);
  const past=shift(d,-6),week=db.tx.filter(t=>t.date>=past&&t.date<=d),list=ofMonth(db,m),vals=Array.from({length:7},(_,i)=>sum(week.filter(t=>t.date===shift(past,i)),net)),max=Math.max(...vals,1);
  return `<div class="title row"><div><h1>Aujourd’hui</h1><p class="muted cap">${fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div></div>
  <div class="grid"><section class="hero"><img class="illu" src="ticket.svg" alt=""><div><div class="super">Dépenses nettes du jour</div><div class="big heroamt">${money(vals[6])}</div><span class="small">${countLabel(week.filter(t=>t.date===d&&t.kind===0).length,'achat enregistré','achats enregistrés')}</span></div>
  <div class="pair"><a href="#scanner" class="btn button" id="scanNow">${ico('scan')}Scanner un ticket</a>${btn('new','Ajouter','plus','btn alt')}</div></section>
  ${fresh?firstBudget():budgetCard(m)}</div>
- ${favouriteBar()}<div class="shortcut">${btn('quick','Dicter ou écrire','edit')}${btn('assist','Mes questions','spark')}${btn('options','Mes outils','prefs')}</div><div id="insights"></div>
+ ${Courses.banner()}${favouriteBar()}<div class="shortcut">${btn('quick','Dicter ou écrire','edit')}${btn('assist','Mes questions','spark')}${btn('options','Mes outils','prefs')}</div><div id="insights"></div>
  ${fresh?'':`<div class="grid section"><section class="card"><div class="subhead"><h2>Dernières opérations</h2>${btn('journal','Tout voir')}</div>
  ${db.tx.length?[...db.tx].sort(sortDate).slice(0,6).map(t=>entry(t,true)).join(''):empty('Ton carnet est prêt','Scanne un ticket ou ajoute un achat sans justificatif.')}</section>
  <div><section class="card"><div class="row"><h2>Sur 7 jours</h2><b>${money(sum(week,net))}</b></div><div class="bars">${vals.map((a,i)=>{const s=shift(past,i);return `<button class="bar ${i===6?'today':''}" data-go="day:${s}" aria-label="${fmtD(s)} · ${money(a)}" title="${money(a)}"><span><i style="height:${masked?0:Math.max(a,0)/max*100}%"></i></span>${cap(fmt(s,{weekday:'short'})).replace('.','')}</button>`}).join('')}</div></section>
@@ -146,10 +146,11 @@ function bilan(){
 }
 function render(){
  if(locked)return;
- $('#menu').innerHTML=['home','journal','budget','bilan'].map((k,i)=>btn(k,['Aujourd’hui','Journal','Budget','Bilan'][i],k,current===k?'active':'')).join('');
+ $('#menu').innerHTML=['home','journal','courses','budget','bilan'].map((k,i)=>btn(k,['Accueil','Journal','Courses','Budget','Bilan'][i],k==='courses'?'cart':k,current===k?'active':'')).join('');
  $('#menu .active').setAttribute('aria-current','page');$('#eyes').innerHTML=ico(masked?'hide':'eyes');$('#eyes').ariaLabel=masked?'Afficher les montants':'Masquer les montants';$('#settings').innerHTML=ico('prefs');
  $('#status').textContent=problem;
- $('#body').innerHTML=({home,journal,budget:budgetView,bilan})[current]()+`<div class="foot wrap">${ico('lock')} Sur cet appareil · ${btn('prefs','Sauvegarder')}<span class="offline-state"></span></div>`;
+ $('#body').innerHTML=({home,journal,courses:Courses.view,budget:budgetView,bilan})[current]()+`<div class="foot wrap">${ico('lock')} Sur cet appareil · ${btn('prefs','Sauvegarder')}<span class="offline-state"></span></div>`;
+ if(current==='courses')Courses.bind();
  if(current==='home'&&typeof updateTips==='function')updateTips();
  if(current==='journal'){
   matches();
@@ -298,8 +299,8 @@ $('#restore').onchange=async e=>{
  }catch{alert('Sauvegarde non reconnue. Le carnet est inchangé.')}
 };
 
-function emptyNotebook(data){
- return !data.tx.length&&!data.bills.length&&!Object.keys(data.limits).length&&
+function emptyNotebook(data,budgetOnly=false){
+ return (budgetOnly||!data.shopping)&&!data.tx.length&&!data.bills.length&&!Object.keys(data.limits).length&&
   !data.accounts?.length&&!data.moves?.length&&!data.goals?.length&&
   !Object.values(data.caps||{}).some(c=>Object.keys(c).length)
 }
@@ -312,6 +313,11 @@ function firstBudget(){
  </section>`
 }
 function startFromLink(){
+ const shopping=location.hash.match(/^#courses(?:-(\d{5}))?$/);
+ if(shopping&&!locked&&!modal.open){
+  history.replaceState(null,'',location.pathname+location.search);
+  Courses.open(shopping[1]);go('courses');return
+ }
  if(location.hash!=='#nouveau'||locked||modal.open)return;
  history.replaceState(null,'',location.pathname+location.search);
  if(problem){alert(problem);return}
@@ -326,7 +332,7 @@ function askReset(){
  const n=db.tx.length,details=[countLabel(n,'opération'),countLabel(db.bills.length,'échéance'),countLabel(listAccounts(db).length,'compte')];
  show('Repartir à zéro',`<div class="stack">
  <div class="panel"><small>Sur cet appareil</small><b>${details.join(' · ')}</b></div>
- <div class="note warn">Le carnet de ce navigateur sera vidé pour tous les mois. Les opérations, favoris, comptes, virements, plafonds, échéances et projets seront supprimés définitivement.</div>
+ <div class="note warn">Le carnet de ce navigateur sera vidé pour tous les mois. Les opérations, favoris, comptes, virements, plafonds, échéances, projets, listes de courses et prix personnels seront supprimés définitivement.</div>
  <small>${vaultKey?'Ton verrouillage sera conservé. ':''}Tes fichiers de sauvegarde resteront disponibles. Tu peux faire une copie avant de continuer.</small>
  ${btn('exportBeforeReset','Télécharger une sauvegarde','save','btn soft full')}
  <small id="exportStatus" role="status"></small>
@@ -338,7 +344,7 @@ async function clearNotebook(button){
  try{
   if(!await commit(initDB()))return;
   try{localStorage.removeItem(backupKeyName())}catch{}
-  lastUndo=null;notice('');calendarFocus='';filter={};period=metric=0;
+  Courses.reset();lastUndo=null;notice('');calendarFocus='';filter={};period=metric=0;
   activeMonth=month(today());selectedGroups=[];groupBy='cat';interval=[];
   bankReview=[];waitingRestore=null;cancelRead();
   $('#pasted').value='';modal.close();modal.innerHTML='';
@@ -350,7 +356,7 @@ async function clearNotebook(button){
 document.addEventListener('click',async e=>{
  const button=e.target.closest('[data-go]');if(!button||locked)return;const [k,v]=button.dataset.go.split(':');
  switch(k){
- case 'home':case 'journal':case 'budget':case 'bilan':calendarFocus='';activeMonth=month(today());period=metric=0;filter={};go(k);break;
+ case 'home':case 'journal':case 'courses':case 'budget':case 'bilan':calendarFocus='';activeMonth=month(today());period=metric=0;filter={};go(k);break;
  case 'prev':case 'next':{
   const next=addM(activeMonth,(k==='next'?1:-1)*(current==='bilan'&&period===2?12:1));
   if(next<'1900-01'||next>'2199-12')return;activeMonth=next;filter={};render();break}

@@ -9,6 +9,7 @@ const dueOrder=(a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)
 const digitsAttr='inputmode="decimal" autocomplete="off"';
 const isPaid=(b,data=db)=>data.tx.some(t=>t.bill===b.id);
 function validAdditions(x,id,num,label){
+ if(!Courses.valid(x.shopping))return false;
  const ac=listAccounts(x),moves=flows(x);
  if(x.accounts!==undefined&&!Array.isArray(x.accounts)||x.moves!==undefined&&!Array.isArray(x.moves))return false;
  if(!ac.every(a=>a&&id(a.id)&&label(a.name)&&validDay(a.date)&&(a.opening===0||num(a.opening,true))))return false;

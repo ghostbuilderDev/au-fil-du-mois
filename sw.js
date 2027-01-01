@@ -1,7 +1,7 @@
 'use strict';
 const prefix='au-fil-du-mois-'+new URL(self.registration.scope).pathname+'-';
-const cacheName=prefix+'52d7cc9b4c84';
-const files=["DMSans_400Regular.ttf", "DMSans_700Bold.ttf", "LICENCE-Apache.txt", "OFL.txt", "PDFjs-LICENSE.txt", "app.js", "demarrer.html", "depart.js", "cadrage.js", "coffre.js", "francais-fin.bin", "francais.bin", "icon-192.png", "icon-512.png", "index.html", "lecteur.js", "lecture.js", "manifest.webmanifest", "marque.svg", "maskable.png", "moteur.js", "outils.js", "pdf.min.js", "pdf.worker.min.js", "pwa.js", "quotidien.js", "scanner.js", "style.css", "tesseract-core-lstm.js", "tesseract-core-lstm.wasm", "ticket.svg", "afdm-version.json"];
+const cacheName=prefix+'1159807c24ec';
+const files=["DMSans_400Regular.ttf", "DMSans_700Bold.ttf", "LICENCE-Apache.txt", "OFL.txt", "PDFjs-LICENSE.txt", "app.js", "demarrer.html", "depart.js", "cadrage.js", "coffre.js", "francais-fin.bin", "francais.bin", "icon-192.png", "icon-512.png", "index.html", "lecteur.js", "lecture.js", "manifest.webmanifest", "marque.svg", "maskable.png", "moteur.js", "outils.js", "pdf.min.js", "pdf.worker.min.js", "pwa.js", "quotidien.js", "scanner.js", "style.css", "tesseract-core-lstm.js", "tesseract-core-lstm.wasm", "ticket.svg", "afdm-version.json", "courses.css", "courses.js", "courses.html", "ouvrir-courses.js", "releves.js", "prix-fr.json"];
 const base=self.registration.scope;
 const known=new Set(files.map(path=>new URL(path,base).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{
